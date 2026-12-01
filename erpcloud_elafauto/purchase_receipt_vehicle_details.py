@@ -9,9 +9,12 @@ from erpnext.stock.doctype.serial_no.serial_no import get_serial_nos
 
 from erpcloud_elafauto.serial_no_validation import UNIQUE_FIELDS
 
-DETAILS_FIELD = "vehicle_details"
-DETAILS_DOCTYPE = "Purchase Receipt Vehicle Detail"
-ITEM_LINK_FIELD = "pr_detail"
+# Purchase Receipt Item pasted columns -> Serial No field + short label
+LINE_FIELDS = (
+	("vin_numbers", "VIN", "vin_number"),
+	("chassis_numbers", "Chassis", "chassis_number"),
+	("engine_numbers", "Engine", "engine_number"),
+)
 
 
 def is_serial_item(item_code):
@@ -20,20 +23,29 @@ def is_serial_item(item_code):
 	return cint(frappe.db.get_value("Item", item_code, "has_serial_no"))
 
 
-def is_vehicle_item(item_code):
-	"""Serial-tracked item in the vehicle catalog (Brand or Model is set)."""
-	if not item_code:
-		return False
-	vals = frappe.db.get_value(
-		"Item", item_code, ["has_serial_no", "brand", "vehicle_model"], as_dict=True
-	)
-	if not vals or not cint(vals.has_serial_no):
-		return False
-	return bool(vals.brand or vals.vehicle_model)
-
-
 def parse_serial_nos(value):
+	"""Same split as ERPNext v15 get_serial_nos (commas to newlines, strip, drop empties)."""
 	return get_serial_nos(value) if value else []
+
+
+def parse_pasted_lines(value):
+	"""One value per line from a pasted Excel column.
+
+	Converts CR / CRLF to LF, trims whitespace on each line, and drops only
+	trailing empty lines (a final newline after paste). Mid-list or leading
+	blank lines are kept so validation can reject them.
+	"""
+	text = cstr(value).replace("\r\n", "\n").replace("\r", "\n")
+	if not text.strip():
+		return []
+	lines = [ln.strip() for ln in text.split("\n")]
+	while lines and lines[-1] == "":
+		lines.pop()
+	return lines
+
+
+def normalize_pasted_field(value):
+	return "\n".join(parse_pasted_lines(value))
 
 
 def get_row_serial_nos(row):
@@ -64,141 +76,117 @@ def _unique_keep_order(values):
 	return out
 
 
-def _detail_serial(row):
-	return cstr(row.get("serial_no")).strip()
-
-
-def details_for_item(doc, item):
-	"""Vehicle-detail rows on the Purchase Receipt that belong to this item row."""
-	if not item or not item.name:
-		return []
-	rows = []
-	for d in doc.get(DETAILS_FIELD) or []:
-		if cstr(d.get(ITEM_LINK_FIELD)) == cstr(item.name):
-			rows.append(d)
-	return rows
-
-
-def _normalize_details(doc):
-	item_names = {cstr(i.name) for i in doc.get("items") or [] if i.name}
-	for d in doc.get(DETAILS_FIELD) or []:
-		if d.get("serial_no"):
-			d.serial_no = cstr(d.serial_no).strip()
-		for field, _label in UNIQUE_FIELDS:
-			if d.get(field):
-				d.set(field, cstr(d.get(field)).strip())
-		link = cstr(d.get(ITEM_LINK_FIELD)).strip()
-		if link:
-			d.set(ITEM_LINK_FIELD, link)
-		if link and item_names and link not in item_names:
-			# stale pointer; leave it for validation to report if needed
-			pass
-
-
-def sync_serial_field_from_details(doc, item):
-	"""Keep the standard Serial No field in sync with this item's vehicle-detail rows."""
-	serials = [_detail_serial(d) for d in details_for_item(doc, item) if _detail_serial(d)]
-	if not serials:
-		return
-	item.serial_no = "\n".join(serials)
-	item.use_serial_batch_fields = 1
+def _normalize_item_identifier_fields(item):
+	for field, _label, _sn_field in LINE_FIELDS:
+		raw = item.get(field)
+		if raw is None or raw == "":
+			continue
+		item.set(field, normalize_pasted_field(raw))
 
 
 def validate(doc, method=None):
-	_normalize_details(doc)
+	"""Trim pasted identifier columns. Completeness is enforced on before_submit."""
 	for item in doc.get("items") or []:
-		if details_for_item(doc, item):
-			sync_serial_field_from_details(doc, item)
+		_normalize_item_identifier_fields(item)
 
 
 def before_submit(doc, method=None):
-	_validate_vehicle_details_for_submit(doc)
+	_validate_identifiers_for_submit(doc)
 
 
-def _validate_vehicle_details_for_submit(doc):
-	seen_serials = {}
-	seen_ids = {field: {} for field, _label in UNIQUE_FIELDS}
+def _validate_identifiers_for_submit(doc):
+	seen_values = {field: {} for field, _label, _sn in LINE_FIELDS}
 
 	for item in doc.get("items") or []:
-		if not is_vehicle_item(item.item_code):
+		if not is_serial_item(item.item_code):
 			continue
-		sync_serial_field_from_details(doc, item)
-		serials = get_row_serial_nos(item)
-		item_details = details_for_item(doc, item)
-		details = {_detail_serial(d): d for d in item_details if _detail_serial(d)}
-
-		if len(details) != len(item_details):
+		_normalize_item_identifier_fields(item)
+		raw_serials = parse_serial_nos(item.get("serial_no"))
+		if raw_serials and len(raw_serials) != len(set(raw_serials)):
 			frappe.throw(
-				_("Row {0}: each vehicle detail line must have a unique Serial No.").format(item.idx)
+				_("Row {0}: Serial No is used more than once in this row.").format(item.idx)
 			)
-
+		serials = get_row_serial_nos(item)
 		if not serials:
 			frappe.throw(
-				_("Row {0}: enter Serial No, VIN, Chassis and Engine in Vehicle Details before submit.").format(
-					item.idx
-				)
+				_("Row {0}: enter Serial No, VIN, Chassis and Engine before submit.").format(item.idx)
 			)
 
-		missing_serials = [s for s in serials if s not in details]
-		if missing_serials:
-			frappe.throw(
-				_("Row {0}: Vehicle Details are missing for Serial No {1}.").format(
-					item.idx, ", ".join(missing_serials)
-				)
-			)
-
-		for serial in serials:
-			d = details[serial]
-			blank = [label for field, label in UNIQUE_FIELDS if not cstr(d.get(field)).strip()]
-			if blank:
+		parsed = {}
+		for field, label, _sn_field in LINE_FIELDS:
+			lines = parse_pasted_lines(item.get(field))
+			parsed[field] = lines
+			if any(not line for line in lines):
 				frappe.throw(
-					_("Row {0}, Serial No {1}: enter {2}.").format(item.idx, serial, ", ".join(blank))
-				)
-
-			if serial in seen_serials:
-				frappe.throw(
-					_("Serial No {0} is used more than once in this Purchase Receipt (rows {1} and {2}).").format(
-						serial, seen_serials[serial], item.idx
+					_("Row {0}: {1} has a blank line. Enter one value per line, with no empty lines.").format(
+						item.idx, label
 					)
 				)
-			seen_serials[serial] = item.idx
+			if len(lines) != len(serials):
+				frappe.throw(
+					_("Row {0}: {1} has {2} line(s) but there are {3} Serial No(s). Enter one {1} per Serial No, in the same order.").format(
+						item.idx, label, len(lines), len(serials)
+					)
+				)
+			counts = {}
+			for line in lines:
+				counts[line] = counts.get(line, 0) + 1
+			dupes = [v for v, n in counts.items() if n > 1]
+			if dupes:
+				frappe.throw(
+					_("Row {0}: {1} is used more than once in this row ({2}).").format(
+						item.idx, label, ", ".join(dupes)
+					)
+				)
 
-			for field, label in UNIQUE_FIELDS:
-				value = cstr(d.get(field)).strip()
-				if value in seen_ids[field]:
-					other_row, other_serial = seen_ids[field][value]
+		for field, label, _sn_field in LINE_FIELDS:
+			for line in parsed[field]:
+				if line in seen_values[field]:
+					other_row = seen_values[field][line]
 					frappe.throw(
-						_("{0} {1} is used more than once in this Purchase Receipt (Serial No {2} and {3}).").format(
-							label, value, other_serial, serial
+						_("{0} {1} is used more than once in this Purchase Receipt (rows {2} and {3}).").format(
+							label, line, other_row, item.idx
 						)
 					)
-				seen_ids[field][value] = (item.idx, serial)
+				seen_values[field][line] = item.idx
 
+				# VIN is required against existing Serial Nos; also check Chassis and Engine
+				# so the existing unique hook does not fail mid-write on submit.
 				existing = frappe.db.get_value(
 					"Serial No",
-					{field: value, "name": ["!=", serial]},
+					{_sn_field: line, "name": ["not in", serials]},
 					"name",
 				)
 				if existing:
 					frappe.throw(
-						_("{0} {1} is already used on Serial No {2}.").format(label, value, existing)
+						_("Row {0}: {1} {2} is already used on Serial No {3}.").format(
+							item.idx, label, line, existing
+						)
 					)
 
 
 def apply_vehicle_details_on_submit(doc, method=None):
 	"""Write VIN / Chassis / Engine onto Serial Nos created by the receipt bundle."""
 	for item in doc.get("items") or []:
-		if not is_vehicle_item(item.item_code):
+		if not is_serial_item(item.item_code):
 			continue
-		for d in details_for_item(doc, item):
-			serial = _detail_serial(d)
-			if not serial:
-				continue
+		serials = get_row_serial_nos(item)
+		columns = {
+			field: parse_pasted_lines(item.get(field)) for field, _label, _sn_field in LINE_FIELDS
+		}
+		for i, serial in enumerate(serials):
 			if not frappe.db.exists("Serial No", serial):
 				frappe.throw(
 					_("Serial No {0} was not created when submitting this Purchase Receipt.").format(serial)
 				)
 			sn = frappe.get_doc("Serial No", serial)
-			for field, _label in UNIQUE_FIELDS:
-				sn.set(field, cstr(d.get(field)).strip())
+			for field, _label, sn_field in LINE_FIELDS:
+				values = columns[field]
+				if i >= len(values):
+					frappe.throw(
+						_("Row {0}: {1} is missing a value for Serial No {2}.").format(
+							item.idx, _label, serial
+						)
+					)
+				sn.set(sn_field, values[i])
 			sn.save()
