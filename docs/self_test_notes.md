@@ -123,3 +123,26 @@ Unit test `test_item_code_trigger_fills_uom_rate_and_amount` inserted a draft Qu
 
 - Trim is no longer always mandatory in the dialog. It is required on Add Item only when the selected Model has more than one trim; a single trim is auto-filled.
 - Link search cache is a Frappe Control Link behaviour (cached by doctype + search term, not by filters). Clearing it on parent changes is a client-side fix; core was not edited.
+
+## Local Purchase Receipt + Serial No demo (still 15.0.3, 1 Dec 2026, Asia/Riyadh)
+
+No version bump. Added a self-test and prepared local demo data so a Purchase Receipt can be created in the Desk UI. Local only. No push, no staging or production change.
+
+### Self-test (rolled back)
+
+`erpcloud_elafauto/tests/test_purchase_receipt_serials.py` creates a serial-tracked vehicle Item, two Serial Nos with unique VIN / Chassis / Engine, submits a Purchase Receipt that links them through a Serial and Batch Bundle, asserts the Serial Nos exist with those identifiers and the warehouse set, and asserts a duplicate VIN is rejected. Test data is rolled back by `FrappeTestCase`. Serial / VIN values used in the test (`EA-PR-TEST-SN-1` / `VINPRTEST000000001`, etc.) are not used on the demo site records.
+
+`bench --site elafauto.local run-tests --app erpcloud_elafauto --skip-test-records` — **Ran 18 tests in 2.932s — OK** (18 passed, 0 failed).
+
+### Site data left ready for a live UI Purchase Receipt
+
+- Item (already existed, `has_serial_no=1`): `EA-DEMO-ALSVIN-FO-RED-2026` (EA Demo Brand / Alsvin / Full Option / EA Red / EA Black). Buying price 62000 QAR on EA Demo Buying.
+- Supplier: EA Demo Supplier. Warehouse: Stores - EATC. Company: EA Test Company.
+- Two unreceived Serial Nos (no warehouse, not on a Purchase Receipt), for the serial entry dialog:
+
+  - `EA-DEMO-UI-SN-0001` — VIN `EADEMOUI000000001`, Chassis `EA-CHS-UI-0001`, Engine `EA-ENG-UI-0001`
+  - `EA-DEMO-UI-SN-0002` — VIN `EADEMOUI000000002`, Chassis `EA-CHS-UI-0002`, Engine `EA-ENG-UI-0002`
+
+### Earlier local demo Purchase Receipt (cancelled)
+
+A submitted sample Purchase Receipt `MAT-PRE-2026-00001` was created on this local site only (qty 2 of the same Item, Serial Nos `EA-DEMO-PR-SN-0001` / `EA-DEMO-PR-SN-0002`, VINs `EADEMOPR000000001` / `EADEMOPR000000002`). After the Owner asked to create the sample live in the browser, that receipt was **cancelled** (docstatus 2). Those Serial Nos were left Inactive and must not be reused in the UI flow.
