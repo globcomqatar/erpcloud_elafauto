@@ -1,4 +1,4 @@
-# ERPCloud ElafAuto — self-test notes (v15.0.4)
+# ERPCloud ElafAuto — self-test notes (v15.0.5)
 
 Date: 1 Dec 2026 (Asia/Riyadh). Local build only. No push, no staging or production change, no live customer data.
 
@@ -183,3 +183,50 @@ Left in place: Item `EA-DEMO-ALSVIN-FO-RED-2026` (`has_serial_no=1`), supplier E
 5. Enter two rows (Serial No, VIN, Chassis, Engine). Use new unique values; do not reuse `EADEMO00000000001`.
 6. Click **Save** on the dialog — the Serial Nos appear in the row's Serial No field.
 7. Save the receipt, then Submit. Open the new Serial Nos and confirm VIN / Chassis / Engine were written there.
+
+
+## 15.0.5 — Purchase Receipt item row form fix (1 Dec 2026, Asia/Riyadh)
+
+Local fix only. No push, no staging or production change, no live customer data. Defect found in the live demo of 15.0.4: on a new Purchase Receipt with item `EA-DEMO-ALSVIN-FO-RED-2026`, clicking the item row pencil / row number did nothing. In the DOM the row form existed ("Editing Row #1" and the Vehicle Details button) but its container was 0px high and the row never received the `grid-row-open` class. After adding the item, Total Quantity stayed 1 when Qty was changed to 2, and Ctrl+S / Save did nothing (no request, stayed "Not Saved"). No JS console errors were reported. A Save before the item was added showed normal validations.
+
+### Root cause (not a guess)
+
+Diagnosed from Frappe 15.125.0 source and the live site meta:
+
+- CSS in `frappe/public/scss/common/grid.scss`: `.form-in-grid { height: 0; opacity: 0; overflow: hidden; }` until the row has `.grid-row-open`, which sets `height: auto`.
+- `GridRow.show_form()` creates the GridRowForm, calls `render()`, and only then adds `grid-row-open`. If `render()` throws, the class is never applied — matching the 0px-high form that already contained the header and the Vehicle Details button (those fields sit before the Table in field order, so Layout had already created them).
+- The hidden Table Custom Field `vehicle_details` lived on Purchase Receipt Item (child-of-child). Layout still instantiates hidden Table fields. The nested Grid's `setup_fields()` does `frappe.meta.get_docfield(this.frm.doctype, this.df.fieldname)` i.e. `get_docfield("Purchase Receipt", "vehicle_details")`. That lookup was `None` because the field was on Purchase Receipt Item. The next access (`this.df.reqd` / `get_field_display_status`) threw and aborted render. Verified on the site before the fix: `get_docfield("Purchase Receipt", "vehicle_details")` was None; the field existed only on Purchase Receipt Item (`hidden=1`). No Client Scripts on Purchase Receipt or Purchase Receipt Item. `hidden=1` is not enough to keep a Table out of the row-form layout.
+- Qty totals and Save appearing stuck are consistent with the same uncaught exception aborting later form/grid handlers. They were not separately reproduced without a browser.
+
+### Fix
+
+Moved storage off the item row:
+
+- Hidden Table Custom Field `vehicle_details` is now on **Purchase Receipt** (`insert_after` items).
+- Child DocType `Purchase Receipt Vehicle Detail` has a `pr_detail` Data field (Purchase Receipt Item name), same pattern as ERPNext `po_detail` / `pr_detail`.
+- The **Vehicle Details** button stays on the Purchase Receipt Item row form.
+- Dialog design is unchanged (editable Serial No column, addable rows, hidden child table, submit-time write to Serial Nos). Client Save writes rows on the parent table filtered by `pr_detail`.
+- Patch `erpcloud_elafauto.patches.v15_0.move_vehicle_details_to_purchase_receipt` deletes leftover Custom Field `Purchase Receipt Item-vehicle_details`. The child-of-child onload/persist hooks were removed; parent child tables save automatically.
+- Regression test `test_vehicle_details_table_is_on_purchase_receipt_not_item`: no `vehicle_details` on Purchase Receipt Item meta; button present and not hidden; hidden Table on Purchase Receipt; `pr_detail` on the child DocType.
+
+### Commands and results (actual)
+
+1. `bench --site elafauto.local migrate` — succeeded. Patch deleted `Purchase Receipt Item-vehicle_details`. After migrate: Purchase Receipt Item has no `vehicle_details` field; button `vehicle_details_btn` is present and not hidden; Purchase Receipt has hidden Table `vehicle_details` (options `Purchase Receipt Vehicle Detail`). `get_docfield("Purchase Receipt", "vehicle_details")` is now defined (the lookup that used to throw). Installed app version 15.0.5.
+2. `bench --site elafauto.local run-tests --app erpcloud_elafauto --skip-test-records` — **Ran 23 tests in 3.602s — OK** (23 passed, 0 failed). Previous 22 plus the new metadata regression. Test data rolled back.
+3. `bench build --app erpcloud_elafauto` and Desk restart — recorded after the build step in this same section below, if sizes are filled in later.
+
+### Site data after the fix
+
+No Purchase Receipts remain on `elafauto.local`. The only Serial No left is slice-1 `EA-DEMO-SN-0001` (VIN `EADEMO00000000001`). Unsaved UI drafts are fine; do not leave submitted demo receipts or extra Serial Nos behind.
+
+### Live demo must pass (after a hard refresh)
+
+1. Open a **new** Purchase Receipt as Administrator at http://127.0.0.1:8020/app/purchase-receipt/new (or http://elafauto.local:8020).
+2. Set Supplier **EA Demo Supplier** and warehouse **Stores - EATC**.
+3. Add item **EA-DEMO-ALSVIN-FO-RED-2026**.
+4. Click the item row number / pencil: the row form must open (`grid-row-open` on the row, form height not 0). The **Vehicle Details** button must be visible on that form.
+5. Change Qty to 2: **Total Quantity** must update to 2.
+6. Ctrl+S / Save must send a request and leave the "Not Saved" state (normal validations if other required fields are still empty are expected).
+7. Then use Vehicle Details as in 15.0.4: enter unique Serial No / VIN / Chassis / Engine (do not reuse `EADEMO00000000001`), Save the dialog, Save the receipt, Submit, and confirm identifiers on the new Serial Nos.
+
+Playwright-free verification covered meta, the Grid.setup_fields lookup, the full test suite, and leftover-data checks. A real pencil-click / Total Quantity / Ctrl+S path in a browser was not driven from this box.
