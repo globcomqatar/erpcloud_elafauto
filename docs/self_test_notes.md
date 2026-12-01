@@ -1,4 +1,4 @@
-# ERPCloud ElafAuto — Vehicle Masters self-test notes (v15.0.1)
+# ERPCloud ElafAuto — self-test notes (v15.0.2)
 
 Date: 1 Dec 2026 (Asia/Riyadh). Local build only. No push, no staging or production change, no live customer data.
 
@@ -58,3 +58,24 @@ Custom Field `unique=1` created unique indexes on Serial No. A validate hook als
 - Serial No: EA-DEMO-SN-0001 (VIN EADEMO00000000001, chassis EA-CHS-DEMO-0001, engine EA-ENG-DEMO-0001)
 
 No personal data. Local Desk URLs use `http://elafauto.local:8020`.
+
+## 15.0.2 — Select Vehicle picker (1 Dec 2026, Asia/Riyadh)
+
+Local build only. No push, no staging or production change, no live customer data.
+
+### Scope
+
+Select Vehicle button above the items table on Quotation and Purchase Order. Dialog with cascading Link fields Brand → Model → Trim → Exterior Color → Interior Color. Server methods `get_picker_options` and `picker_link_query` are permission-checked and use `frappe.get_list` (no string-built SQL). Confirm adds the Item via `add_child` + `item_code` (qty default 1). Several matches show a short pick list. Quotation shows Bin `actual_qty` as information and never blocks. Purchase Order does not filter on stock. No 'create Item' control. Shared client utility: `public/js/vehicle_picker.js`.
+
+### Commands and results (actual)
+
+1. `bench --site elafauto.local run-tests --app erpcloud_elafauto --skip-test-records` — **Ran 14 tests in 1.519s — OK** (14 passed, 0 failed). This includes the original 7 vehicle-masters tests and 7 picker tests (cascading filters, exterior/interior peer filter, sales/purchase/disabled filtering, exact item + other options, link query cascade, permission denied without Item access, invalid source doctype).
+2. `bench build --app erpcloud_elafauto` — succeeded (161 ms).
+3. Synthetic demo data on `elafauto.local` only: second Brand (EA Fleet Brand); models CS35, Hunter, Uni-K; additional trims and colors; 8 new Items plus the existing Alsvin FO Red/Black (9 vehicle Items). Stock Entry `MAT-STE-2026-00001` posted 5 Nos of `EA-DEMO-CS35-FO-RED-2026` into Stores - EATC (non-serialized; the original Alsvin item stays serial-controlled). Draft Quotation `SAL-QTN-2026-00001` and draft Purchase Order `PUR-ORD-2026-00001` (not submitted).
+
+### Picker behaviour checked in tests
+
+- Brand A models do not include Brand B models; colors appear only after Trim; interior options narrow once exterior is set, and the reverse.
+- Disabled items are omitted. Sales-only items appear on Quotation and not on Purchase Order; purchase-only items the other way around.
+- A unique combination resolves to one Item; the same Brand/Model/Trim/colors with different Other Options returns two Items for the user to pick.
+- A System User with no roles cannot call `get_picker_options` (PermissionError).
