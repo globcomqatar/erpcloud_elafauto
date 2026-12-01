@@ -1,16 +1,11 @@
 # Copyright (c) 2026, Globcom Qatar and contributors
 # For license information, please see license.txt
 
-"""Purchase Receipt + Serial No vehicle identifiers (local self-test)."""
+"""Purchase Receipt Vehicle Details: typed serials + VIN/Chassis/Engine written on submit."""
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt, today
-
-from erpnext.stock.doctype.serial_and_batch_bundle.test_serial_and_batch_bundle import (
-	get_serial_nos_from_bundle,
-	make_serial_batch_bundle,
-)
 
 from erpcloud_elafauto.tests.test_vehicle_masters import (
 	_ensure_company,
@@ -57,70 +52,12 @@ def _warehouse_for(company):
 	return frappe.db.get_value("Warehouse", {"company": company, "is_group": 0}, "name")
 
 
-def _ensure_serial_no(serial_no, item_code, company, vin, chassis, engine):
-	if frappe.db.exists("Serial No", serial_no):
-		doc = frappe.get_doc("Serial No", serial_no)
-		changed = False
-		for field, value in (
-			("vin_number", vin),
-			("chassis_number", chassis),
-			("engine_number", engine),
-		):
-			if doc.get(field) != value:
-				doc.set(field, value)
-				changed = True
-		if changed:
-			doc.save()
-		return doc
-	return frappe.get_doc(
-		{
-			"doctype": "Serial No",
-			"serial_no": serial_no,
-			"item_code": item_code,
-			"company": company,
-			"vin_number": vin,
-			"chassis_number": chassis,
-			"engine_number": engine,
-		}
-	).insert()
+def _build_pr(company, supplier, warehouse, item_code, qty, rate, details, do_not_save=False):
+	"""Draft Purchase Receipt with use-serial-batch-fields and vehicle-detail rows.
 
-
-def submit_serial_purchase_receipt(
-	item_code, serial_rows, company, supplier, warehouse, qty, rate
-):
-	"""Create and submit a Purchase Receipt that links Serial Nos via a bundle.
-
-	serial_rows: list of dicts with serial_no, vin_number, chassis_number, engine_number.
-	Serial Nos are inserted first so VIN / Chassis / Engine are already populated.
+	Serial Nos are not pre-created; names come from the child table / serial field.
 	"""
-	serial_names = []
-	for row in serial_rows:
-		_ensure_serial_no(
-			row["serial_no"],
-			item_code,
-			company,
-			row["vin_number"],
-			row["chassis_number"],
-			row["engine_number"],
-		)
-		serial_names.append(row["serial_no"])
-
-	bundle = make_serial_batch_bundle(
-		frappe._dict(
-			{
-				"item_code": item_code,
-				"warehouse": warehouse,
-				"company": company,
-				"qty": qty,
-				"rate": rate,
-				"voucher_type": "Purchase Receipt",
-				"serial_nos": serial_names,
-				"posting_date": today(),
-				"do_not_submit": 1,
-			}
-		)
-	)
-
+	serials = [d["serial_no"] for d in details]
 	pr = frappe.new_doc("Purchase Receipt")
 	pr.company = company
 	pr.supplier = supplier
@@ -134,7 +71,7 @@ def submit_serial_purchase_receipt(
 		pr.plc_conversion_rate = 1
 	cost_center = frappe.get_cached_value("Company", company, "cost_center")
 	uom = frappe.db.get_value("Item", item_code, "stock_uom")
-	pr.append(
+	item_row = pr.append(
 		"items",
 		{
 			"item_code": item_code,
@@ -146,14 +83,23 @@ def submit_serial_purchase_receipt(
 			"stock_uom": uom,
 			"conversion_factor": 1,
 			"stock_qty": qty,
-			"serial_and_batch_bundle": bundle.name,
-			"use_serial_batch_fields": 0,
+			"use_serial_batch_fields": 1,
+			"serial_no": "\n".join(serials),
 			"cost_center": cost_center,
 		},
 	)
-	pr.insert()
-	pr.submit()
-	pr.reload()
+	for d in details:
+		item_row.append(
+			"vehicle_details",
+			{
+				"serial_no": d["serial_no"],
+				"vin_number": d.get("vin_number") or "",
+				"chassis_number": d.get("chassis_number") or "",
+				"engine_number": d.get("engine_number") or "",
+			},
+		)
+	if not do_not_save:
+		pr.insert()
 	return pr
 
 
@@ -186,9 +132,8 @@ class TestPurchaseReceiptSerialNos(FrappeTestCase):
 			exterior_color="EA-Picker Red",
 			interior_color="EA-Picker Black",
 		)
-
-	def test_purchase_receipt_creates_linked_serial_nos_with_vehicle_ids(self):
-		rows = [
+		# Tests must not reuse demo serial names or VINs
+		self.details = [
 			{
 				"serial_no": "EA-PR-TEST-SN-1",
 				"vin_number": "VINPRTEST000000001",
@@ -202,40 +147,131 @@ class TestPurchaseReceiptSerialNos(FrappeTestCase):
 				"engine_number": "ENG-PR-TEST-0002",
 			},
 		]
-		pr = submit_serial_purchase_receipt(
-			item_code=self.item.name,
-			serial_rows=rows,
-			company=self.company,
-			supplier=self.supplier,
-			warehouse=self.warehouse,
+
+	def test_submit_writes_typed_vehicle_ids_to_new_serial_nos(self):
+		pr = _build_pr(
+			self.company,
+			self.supplier,
+			self.warehouse,
+			self.item.name,
 			qty=2,
 			rate=64000,
+			details=self.details,
 		)
+		# Serial Nos must not exist before submit
+		for d in self.details:
+			self.assertFalse(frappe.db.exists("Serial No", d["serial_no"]))
+		pr.submit()
 		self.assertEqual(pr.docstatus, 1)
 		self.assertEqual(flt(pr.items[0].qty), 2)
-		bundle = pr.items[0].serial_and_batch_bundle
-		self.assertTrue(bundle)
-		linked = get_serial_nos_from_bundle(bundle)
-		self.assertEqual(sorted(linked), ["EA-PR-TEST-SN-1", "EA-PR-TEST-SN-2"])
-
-		for row in rows:
-			sn = frappe.get_doc("Serial No", row["serial_no"])
+		self.assertTrue(pr.items[0].serial_and_batch_bundle or pr.items[0].serial_no)
+		for d in self.details:
+			self.assertTrue(frappe.db.exists("Serial No", d["serial_no"]))
+			sn = frappe.get_doc("Serial No", d["serial_no"])
 			self.assertEqual(sn.item_code, self.item.name)
-			self.assertEqual(sn.vin_number, row["vin_number"])
-			self.assertEqual(sn.chassis_number, row["chassis_number"])
-			self.assertEqual(sn.engine_number, row["engine_number"])
+			self.assertEqual(sn.vin_number, d["vin_number"])
+			self.assertEqual(sn.chassis_number, d["chassis_number"])
+			self.assertEqual(sn.engine_number, d["engine_number"])
 			self.assertEqual(sn.warehouse, self.warehouse)
 			self.assertEqual(sn.company, self.company)
+			self.assertEqual(sn.purchase_document_no, pr.name)
 
-		# VIN uniqueness (hook + unique custom field)
-		dup = frappe.get_doc(
+	def test_submit_rejects_missing_vehicle_ids(self):
+		incomplete = [
 			{
-				"doctype": "Serial No",
-				"serial_no": "EA-PR-TEST-SN-DUP",
-				"item_code": self.item.name,
-				"company": self.company,
-				"vin_number": "VINPRTEST000000001",
+				"serial_no": "EA-PR-TEST-SN-MISS",
+				"vin_number": "",
+				"chassis_number": "CHS-PR-TEST-MISS",
+				"engine_number": "ENG-PR-TEST-MISS",
 			}
+		]
+		pr = _build_pr(
+			self.company,
+			self.supplier,
+			self.warehouse,
+			self.item.name,
+			qty=1,
+			rate=64000,
+			details=incomplete,
 		)
 		with self.assertRaises(frappe.ValidationError):
-			dup.insert()
+			pr.submit()
+		# Frappe sets docstatus=1 on the in-memory doc before before_submit; the saved draft stays 0.
+		self.assertEqual(frappe.db.get_value("Purchase Receipt", pr.name, "docstatus"), 0)
+		self.assertFalse(frappe.db.exists("Serial No", "EA-PR-TEST-SN-MISS"))
+
+	def test_submit_rejects_duplicate_vin_in_receipt(self):
+		dup = [
+			dict(self.details[0]),
+			{
+				"serial_no": "EA-PR-TEST-SN-2",
+				"vin_number": self.details[0]["vin_number"],
+				"chassis_number": "CHS-PR-TEST-0002",
+				"engine_number": "ENG-PR-TEST-0002",
+			},
+		]
+		pr = _build_pr(
+			self.company,
+			self.supplier,
+			self.warehouse,
+			self.item.name,
+			qty=2,
+			rate=64000,
+			details=dup,
+		)
+		with self.assertRaises(frappe.ValidationError):
+			pr.submit()
+
+	def test_submit_rejects_duplicate_serial_lines(self):
+		dup_serial = [
+			dict(self.details[0]),
+			{
+				"serial_no": self.details[0]["serial_no"],
+				"vin_number": "VINPRTEST000000009",
+				"chassis_number": "CHS-PR-TEST-0009",
+				"engine_number": "ENG-PR-TEST-0009",
+			},
+		]
+		pr = _build_pr(
+			self.company,
+			self.supplier,
+			self.warehouse,
+			self.item.name,
+			qty=2,
+			rate=64000,
+			details=dup_serial,
+		)
+		with self.assertRaises(frappe.ValidationError):
+			pr.submit()
+
+	def test_submit_rejects_vin_already_on_another_serial_no(self):
+		existing = frappe.get_doc(
+			{
+				"doctype": "Serial No",
+				"serial_no": "EA-PR-TEST-SN-EXISTING",
+				"item_code": self.item.name,
+				"company": self.company,
+				"vin_number": "VINPRTESTUSED00001",
+				"chassis_number": "CHS-PR-TEST-USED",
+				"engine_number": "ENG-PR-TEST-USED",
+			}
+		).insert()
+		clash = [
+			{
+				"serial_no": "EA-PR-TEST-SN-NEW",
+				"vin_number": existing.vin_number,
+				"chassis_number": "CHS-PR-TEST-NEW",
+				"engine_number": "ENG-PR-TEST-NEW",
+			}
+		]
+		pr = _build_pr(
+			self.company,
+			self.supplier,
+			self.warehouse,
+			self.item.name,
+			qty=1,
+			rate=64000,
+			details=clash,
+		)
+		with self.assertRaises(frappe.ValidationError):
+			pr.submit()
