@@ -26,7 +26,7 @@ required_apps = ["erpnext"]
 
 # include js, css files in header of desk.html
 # app_include_css = "/assets/erpcloud_elafauto/css/erpcloud_elafauto.css"
-# app_include_js = "/assets/erpcloud_elafauto/js/erpcloud_elafauto.js"
+app_include_js = "/assets/erpcloud_elafauto/js/vehicle_picker.js"
 
 # include js, css files in header of web template
 # web_include_css = "/assets/erpcloud_elafauto/css/erpcloud_elafauto.css"
@@ -45,6 +45,8 @@ required_apps = ["erpnext"]
 # include js in doctype views
 doctype_js = {
 	"Item": "public/js/item.js",
+	"Quotation": "public/js/quotation.js",
+	"Purchase Order": "public/js/purchase_order.js",
 }
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
@@ -249,7 +251,7 @@ doctype_js = {
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
-# ERPCloud ElafAuto 15.0.1 — vehicle masters (local build)
+# ERPCloud ElafAuto 15.0.2 — vehicle masters and Select Vehicle picker (local build)
 # ---------------------------------------------------------------------------
 fixtures = [
 	{"dt": "Custom Field", "filters": [["module", "=", "ERPCloud ElafAuto"]]},
