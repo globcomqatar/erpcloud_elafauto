@@ -4,6 +4,10 @@ All notable changes to ERPCloud ElafAuto (`erpcloud_elafauto`) are recorded here
 
 The app version is `erpcloud_elafauto.__version__` (also the flit/pyproject dynamic version).
 
+## 15.0.4 - 2026-12-01
+
+- Purchase Receipt Vehicle Details (Option A): a dialog on a serial-tracked item row lets the user enter Serial No, VIN, Chassis and Engine for each received unit. Save writes a hidden child table on the item (`Purchase Receipt Vehicle Detail`) and syncs the serial numbers onto the row's Serial No field (use serial/batch fields mode). On submit, after Serial Nos are created via the v15 Serial and Batch Bundle path, VIN / Chassis / Engine are written to each Serial No. Submit requires all three identifiers, and rejects duplicate serial lines and duplicate VIN / Chassis / Engine within the receipt or against existing Serial Nos. The existing Serial No unique-identifier hook is unchanged.
+
 ## 15.0.3 - 2026-12-01
 
 - Select Vehicle dialog: change handlers and Link queries read fields with `get_value` only. Mandatory validation (`get_values()`) runs on the Add Item action, so "Missing Values Required" no longer stacks while choosing Brand, Model, or Trim.
