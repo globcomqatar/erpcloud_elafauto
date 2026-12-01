@@ -26,7 +26,10 @@ required_apps = ["erpnext"]
 
 # include js, css files in header of desk.html
 # app_include_css = "/assets/erpcloud_elafauto/css/erpcloud_elafauto.css"
-app_include_js = "/assets/erpcloud_elafauto/js/vehicle_picker.js"
+app_include_js = [
+	"/assets/erpcloud_elafauto/js/vehicle_picker.js",
+	"/assets/erpcloud_elafauto/js/purchase_receipt_vehicle_details.js",
+]
 
 # include js, css files in header of web template
 # web_include_css = "/assets/erpcloud_elafauto/css/erpcloud_elafauto.css"
@@ -47,6 +50,7 @@ doctype_js = {
 	"Item": "public/js/item.js",
 	"Quotation": "public/js/quotation.js",
 	"Purchase Order": "public/js/purchase_order.js",
+	"Purchase Receipt": "public/js/purchase_receipt.js",
 }
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
@@ -251,7 +255,7 @@ doctype_js = {
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
-# ERPCloud ElafAuto 15.0.3 — vehicle masters and Select Vehicle picker (local build)
+# ERPCloud ElafAuto 15.0.4 — vehicle masters, picker, and Purchase Receipt Vehicle Details
 # ---------------------------------------------------------------------------
 fixtures = [
 	{"dt": "Custom Field", "filters": [["module", "=", "ERPCloud ElafAuto"]]},
@@ -263,6 +267,14 @@ doc_events = {
 	},
 	"Serial No": {
 		"validate": "erpcloud_elafauto.serial_no_validation.validate_unique_identifiers",
+	},
+	"Purchase Receipt": {
+		"onload": "erpcloud_elafauto.purchase_receipt_vehicle_details.onload",
+		"validate": "erpcloud_elafauto.purchase_receipt_vehicle_details.validate",
+		"before_submit": "erpcloud_elafauto.purchase_receipt_vehicle_details.before_submit",
+		"after_insert": "erpcloud_elafauto.purchase_receipt_vehicle_details.persist_vehicle_details",
+		"on_update": "erpcloud_elafauto.purchase_receipt_vehicle_details.persist_vehicle_details",
+		"on_submit": "erpcloud_elafauto.purchase_receipt_vehicle_details.apply_vehicle_details_on_submit",
 	},
 }
 

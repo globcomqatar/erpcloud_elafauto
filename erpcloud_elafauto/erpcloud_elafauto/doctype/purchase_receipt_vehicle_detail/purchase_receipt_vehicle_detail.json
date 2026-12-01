@@ -1,0 +1,57 @@
+{
+  "actions": [],
+  "autoname": "hash",
+  "creation": "2026-12-01 15:30:00.000000",
+  "doctype": "DocType",
+  "editable_grid": 1,
+  "engine": "InnoDB",
+  "field_order": [
+    "serial_no",
+    "vin_number",
+    "chassis_number",
+    "engine_number"
+  ],
+  "fields": [
+    {
+      "columns": 3,
+      "fieldname": "serial_no",
+      "fieldtype": "Data",
+      "in_list_view": 1,
+      "label": "Serial No",
+      "reqd": 1
+    },
+    {
+      "columns": 3,
+      "fieldname": "vin_number",
+      "fieldtype": "Data",
+      "in_list_view": 1,
+      "label": "VIN Number"
+    },
+    {
+      "columns": 2,
+      "fieldname": "chassis_number",
+      "fieldtype": "Data",
+      "in_list_view": 1,
+      "label": "Chassis Number"
+    },
+    {
+      "columns": 2,
+      "fieldname": "engine_number",
+      "fieldtype": "Data",
+      "in_list_view": 1,
+      "label": "Engine Number"
+    }
+  ],
+  "istable": 1,
+  "links": [],
+  "modified": "2026-12-01 15:30:00.000000",
+  "modified_by": "Administrator",
+  "module": "ERPCloud ElafAuto",
+  "name": "Purchase Receipt Vehicle Detail",
+  "naming_rule": "Random",
+  "owner": "Administrator",
+  "permissions": [],
+  "sort_field": "creation",
+  "sort_order": "ASC",
+  "states": []
+}
