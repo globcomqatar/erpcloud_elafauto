@@ -1,4 +1,4 @@
-# ERPCloud ElafAuto — self-test notes (v15.0.3)
+# ERPCloud ElafAuto — self-test notes (v15.0.4)
 
 Date: 1 Dec 2026 (Asia/Riyadh). Local build only. No push, no staging or production change, no live customer data.
 
@@ -146,3 +146,40 @@ No version bump. Added a self-test and prepared local demo data so a Purchase Re
 ### Earlier local demo Purchase Receipt (cancelled)
 
 A submitted sample Purchase Receipt `MAT-PRE-2026-00001` was created on this local site only (qty 2 of the same Item, Serial Nos `EA-DEMO-PR-SN-0001` / `EA-DEMO-PR-SN-0002`, VINs `EADEMOPR000000001` / `EADEMOPR000000002`). After the Owner asked to create the sample live in the browser, that receipt was **cancelled** (docstatus 2). Those Serial Nos were left Inactive and must not be reused in the UI flow.
+
+## 15.0.4 — Purchase Receipt Vehicle Details (1 Dec 2026, Asia/Riyadh)
+
+Local build only. No push, no staging or production change, no live customer data. Owner CLEAR to build Option A (Vehicle Details dialog) on Purchase Receipt, with Serial No entered together with VIN / Chassis / Engine at receiving time (not pre-filled on Serial No records).
+
+### What was built
+
+- Child DocType `Purchase Receipt Vehicle Detail` (serial_no, vin_number, chassis_number, engine_number).
+- Hidden Table Custom Field `vehicle_details` and a **Vehicle Details** button on Purchase Receipt Item.
+- Shared client util `public/js/purchase_receipt_vehicle_details.js` plus `public/js/purchase_receipt.js`. The dialog table is editable and rows are addable (one per received unit). Save writes the child table and syncs Serial Nos onto the item row's Serial No field (`use_serial_batch_fields`). Dialog handlers do not call `get_values()` without ignore_errors.
+- Server: `validate` syncs the serial field from the child table; `before_submit` requires VIN, Chassis and Engine for every serial on a serial-tracked vehicle item and rejects duplicate serial lines and duplicate identifiers within the receipt or against existing Serial Nos; `on_submit` writes the three identifiers onto the Serial Nos created by the v15 Serial and Batch Bundle path. Nested child rows are loaded on `onload` and persisted on `after_insert` / `on_update` (Frappe does not save child-of-child automatically). The existing Serial No unique-identifier hook is unchanged. On cancel, nothing extra.
+
+### Commands and results (actual)
+
+1. `bench --site elafauto.local migrate` — succeeded. Custom fields `Purchase Receipt Item-vehicle_details` and `Purchase Receipt Item-vehicle_details_btn` present. Installed app version 15.0.4.
+2. `bench --site elafauto.local run-tests --app erpcloud_elafauto --skip-test-records` — **Ran 22 tests in 3.896s — OK** (22 passed, 0 failed). New/updated tests in `test_purchase_receipt_serials.py`: submit writes typed identifiers onto newly created Serial Nos and links them to the receipt; missing VIN, duplicate VIN in the receipt, duplicate serial lines, and a VIN already on another Serial No are rejected. Test data is rolled back. Test serials/VINs (`EA-PR-TEST-SN-1`, `VINPRTEST000000001`, etc.) are not used on site demo records.
+3. `bench build --app erpcloud_elafauto` — succeeded (158.633 ms). After restart, Desk at 127.0.0.1:8020: login HTTP 200; `/assets/erpcloud_elafauto/js/purchase_receipt_vehicle_details.js` HTTP 200 size **4861** (new asset); `/assets/erpcloud_elafauto/js/purchase_receipt.js` HTTP 200 size 1223.
+
+### Local demo data removed
+
+Deleted (local synthetic only):
+
+- Draft Purchase Receipt `MAT-PRE-2026-00002` (referred to the pre-created UI serials)
+- Cancelled Purchase Receipt `MAT-PRE-2026-00001`
+- Serial Nos `EA-DEMO-UI-SN-0001`, `EA-DEMO-UI-SN-0002`, `EA-DEMO-PR-SN-0001`, `EA-DEMO-PR-SN-0002`
+
+Left in place: Item `EA-DEMO-ALSVIN-FO-RED-2026` (`has_serial_no=1`), supplier EA Demo Supplier, warehouse Stores - EATC, company EA Test Company, and slice-1 Serial No `EA-DEMO-SN-0001` (VIN `EADEMO00000000001`) which was not part of this receipt demo. No pre-made serials are left for the live receiving flow.
+
+### UI demo
+
+1. Open http://elafauto.local:8020/app/purchase-receipt/new (login: Administrator).
+2. Set Supplier **EA Demo Supplier** and warehouse **Stores - EATC**.
+3. Add item **EA-DEMO-ALSVIN-FO-RED-2026**, qty 2, rate 62000 (EA Demo Buying).
+4. Open the item row form and click **Vehicle Details**.
+5. Enter two rows (Serial No, VIN, Chassis, Engine). Use new unique values; do not reuse `EADEMO00000000001`.
+6. Click **Save** on the dialog — the Serial Nos appear in the row's Serial No field.
+7. Save the receipt, then Submit. Open the new Serial Nos and confirm VIN / Chassis / Engine were written there.
