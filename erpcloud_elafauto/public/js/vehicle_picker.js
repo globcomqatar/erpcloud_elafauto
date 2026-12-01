@@ -25,19 +25,61 @@ erpcloud_elafauto.vehicle_picker.setup = function (frm) {
 	$wrap.prepend($bar);
 };
 
+// Read dialog fields without validation. Never call dialog.get_values() from
+// change handlers or Link get_query — get_values() without ignore_errors
+// msgprints "Missing Values Required" for empty mandatory fields.
+erpcloud_elafauto.vehicle_picker.read_selection = function (dialog) {
+	return {
+		brand: dialog.get_value("brand") || "",
+		vehicle_model: dialog.get_value("vehicle_model") || "",
+		vehicle_trim: dialog.get_value("vehicle_trim") || "",
+		exterior_color: dialog.get_value("exterior_color") || "",
+		interior_color: dialog.get_value("interior_color") || "",
+	};
+};
+
+erpcloud_elafauto.vehicle_picker.clear_link_cache = function (field) {
+	if (field && field.$input) {
+		field.$input.cache = {};
+	}
+};
+
+erpcloud_elafauto.vehicle_picker.clear_field_quietly = function (dialog, name) {
+	const field = dialog.fields_dict[name];
+	if (!field) {
+		return;
+	}
+	const current = field.get_value ? field.get_value() : field.value;
+	if (!current) {
+		erpcloud_elafauto.vehicle_picker.clear_link_cache(field);
+		return;
+	}
+	const onchange = field.df.onchange;
+	field.df.onchange = null;
+	field.value = "";
+	if (field.doc) {
+		field.doc[field.df.fieldname] = "";
+	}
+	if (field.set_input) {
+		field.set_input("");
+	}
+	if (field.set_mandatory) {
+		field.set_mandatory("");
+	}
+	field.df.onchange = onchange;
+	erpcloud_elafauto.vehicle_picker.clear_link_cache(field);
+};
+
+erpcloud_elafauto.vehicle_picker.find_blank_item_row = function (items) {
+	return (items || []).find((row) => !cstr(row.item_code).trim()) || null;
+};
+
 erpcloud_elafauto.vehicle_picker.open = function (frm) {
 	const state = { selected_item: null, items: [] };
+	let refresh_seq = 0;
 
 	const link_query = (dimension) => () => {
-		const values = dialog.get_values() || {};
-		// get_values() may be null if required fields are empty; read fields directly
-		const current = {
-			brand: dialog.get_value("brand") || "",
-			vehicle_model: dialog.get_value("vehicle_model") || "",
-			vehicle_trim: dialog.get_value("vehicle_trim") || "",
-			exterior_color: dialog.get_value("exterior_color") || "",
-			interior_color: dialog.get_value("interior_color") || "",
-		};
+		const current = erpcloud_elafauto.vehicle_picker.read_selection(dialog);
 		return {
 			query: "erpcloud_elafauto.vehicle_picker.picker_link_query",
 			filters: {
@@ -49,6 +91,7 @@ erpcloud_elafauto.vehicle_picker.open = function (frm) {
 				exterior_color: current.exterior_color,
 				interior_color: current.interior_color,
 			},
+			page_length: 50,
 		};
 	};
 
@@ -61,6 +104,7 @@ erpcloud_elafauto.vehicle_picker.open = function (frm) {
 				label: __("Brand"),
 				options: "Brand",
 				reqd: 1,
+				only_select: 1,
 				onchange: () => on_field_change("brand"),
 			},
 			{
@@ -69,6 +113,7 @@ erpcloud_elafauto.vehicle_picker.open = function (frm) {
 				label: __("Model"),
 				options: "Vehicle Model",
 				reqd: 1,
+				only_select: 1,
 				onchange: () => on_field_change("vehicle_model"),
 			},
 			{
@@ -76,7 +121,8 @@ erpcloud_elafauto.vehicle_picker.open = function (frm) {
 				fieldname: "vehicle_trim",
 				label: __("Trim"),
 				options: "Vehicle Trim",
-				reqd: 1,
+				reqd: 0,
+				only_select: 1,
 				onchange: () => on_field_change("vehicle_trim"),
 			},
 			{
@@ -87,6 +133,7 @@ erpcloud_elafauto.vehicle_picker.open = function (frm) {
 				fieldname: "exterior_color",
 				label: __("Exterior Color"),
 				options: "Exterior Color",
+				only_select: 1,
 				onchange: () => on_field_change("exterior_color"),
 			},
 			{
@@ -94,6 +141,7 @@ erpcloud_elafauto.vehicle_picker.open = function (frm) {
 				fieldname: "interior_color",
 				label: __("Interior Color"),
 				options: "Interior Color",
+				only_select: 1,
 				onchange: () => on_field_change("interior_color"),
 			},
 			{
@@ -125,26 +173,28 @@ erpcloud_elafauto.vehicle_picker.open = function (frm) {
 		interior_color: [],
 	};
 
+	function clear_all_link_caches() {
+		["brand", "vehicle_model", "vehicle_trim", "exterior_color", "interior_color"].forEach(
+			(name) => {
+				erpcloud_elafauto.vehicle_picker.clear_link_cache(dialog.fields_dict[name]);
+			}
+		);
+	}
+
 	function on_field_change(field) {
 		(downstream[field] || []).forEach((name) => {
-			if (dialog.get_value(name)) {
-				dialog.set_value(name, "");
-			}
+			erpcloud_elafauto.vehicle_picker.clear_field_quietly(dialog, name);
 		});
+		clear_all_link_caches();
 		state.selected_item = null;
 		refresh_matches();
 	}
 
 	function current_filters() {
-		return {
-			source_doctype: frm.doctype,
-			brand: dialog.get_value("brand") || "",
-			vehicle_model: dialog.get_value("vehicle_model") || "",
-			vehicle_trim: dialog.get_value("vehicle_trim") || "",
-			exterior_color: dialog.get_value("exterior_color") || "",
-			interior_color: dialog.get_value("interior_color") || "",
-			company: frm.doc.company || "",
-		};
+		const current = erpcloud_elafauto.vehicle_picker.read_selection(dialog);
+		current.source_doctype = frm.doctype;
+		current.company = frm.doc.company || "";
+		return current;
 	}
 
 	function escape_html(text) {
@@ -174,11 +224,22 @@ erpcloud_elafauto.vehicle_picker.open = function (frm) {
 		return `<p>${__("Stock on hand")}: <strong>${format_number(item.stock_qty)}</strong> <span class="text-muted">(${__("information only, does not block")})</span></p>`;
 	}
 
+	function render_item_detail(item) {
+		return `
+			<p>${__("Item")}: <strong>${escape_html(item.item_code)}</strong>
+			— ${escape_html(item.item_name || "")}</p>
+			${render_stock(item)}
+			${render_other_options(item.other_options)}
+		`;
+	}
+
 	function render_details() {
 		const $wrap = dialog.fields_dict.details_html.$wrapper;
 		const items = state.items || [];
 		if (!dialog.get_value("brand")) {
-			$wrap.html(`<p class="text-muted">${__("Select Brand, then Model and Trim.")}</p>`);
+			$wrap.html(
+				`<p class="text-muted">${__("Select Brand, then Model. Trim is filled automatically when only one exists.")}</p>`
+			);
 			return;
 		}
 		if (!items.length) {
@@ -187,20 +248,10 @@ erpcloud_elafauto.vehicle_picker.open = function (frm) {
 		}
 		if (items.length === 1) {
 			state.selected_item = items[0].item_code;
-			const item = items[0];
-			$wrap.html(`
-				<p>${__("Item")}: <strong>${escape_html(item.item_code)}</strong>
-				— ${escape_html(item.item_name || "")}</p>
-				${render_stock(item)}
-				${render_other_options(item.other_options)}
-			`);
+			$wrap.html(render_item_detail(items[0]));
 			return;
 		}
-		// Several items still match — show a short list to pick one
-		if (
-			state.selected_item &&
-			!items.some((i) => i.item_code === state.selected_item)
-		) {
+		if (state.selected_item && !items.some((i) => i.item_code === state.selected_item)) {
 			state.selected_item = null;
 		}
 		const rows = items
@@ -220,39 +271,106 @@ erpcloud_elafauto.vehicle_picker.open = function (frm) {
 				</label>`;
 			})
 			.join("");
+		let selected_detail = "";
+		if (state.selected_item) {
+			const selected = items.find((i) => i.item_code === state.selected_item);
+			if (selected) {
+				selected_detail = `<div class="elafauto-selected-item-detail" style="margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border-color);">
+					${render_item_detail(selected)}
+				</div>`;
+			}
+		}
 		$wrap.html(`
 			<p>${__("Several items match. Pick one.")}</p>
 			<div class="elafauto-item-choices">${rows}</div>
+			${selected_detail}
 		`);
 		$wrap.find("input[name=elafauto_pick_item]").on("change", function () {
 			state.selected_item = this.value;
+			render_details();
 		});
 	}
 
+	function maybe_autofill(data) {
+		const pairs = [
+			["vehicle_model", data.models],
+			["vehicle_trim", data.trims],
+			["exterior_color", data.exterior_colors],
+			["interior_color", data.interior_colors],
+		];
+		for (const [fname, opts] of pairs) {
+			if (!dialog.get_value(fname) && opts && opts.length === 1) {
+				dialog.set_value(fname, opts[0].name);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	function drop_invalid_colors(data) {
+		let dropped = false;
+		const checks = [
+			["exterior_color", data.exterior_colors],
+			["interior_color", data.interior_colors],
+		];
+		for (const [fname, opts] of checks) {
+			const current = dialog.get_value(fname);
+			const names = (opts || []).map((o) => o.name);
+			if (current && names.length && names.indexOf(current) === -1) {
+				erpcloud_elafauto.vehicle_picker.clear_field_quietly(dialog, fname);
+				dropped = true;
+			}
+		}
+		return dropped;
+	}
+
 	function refresh_matches() {
-		const trim_set = !!dialog.get_value("vehicle_trim");
-		dialog.set_df_property("exterior_color", "hidden", 0);
-		dialog.set_df_property("interior_color", "hidden", 0);
-		dialog.fields_dict.exterior_color.df.hidden = 0;
-		dialog.fields_dict.interior_color.df.read_only = 0;
-		// Colors are only offered after Trim (fields stay visible but empty until then)
+		const seq = ++refresh_seq;
 		frappe.call({
 			method: "erpcloud_elafauto.vehicle_picker.get_picker_options",
 			args: current_filters(),
 			freeze: false,
 			callback(r) {
-				if (!r.message) {
-					state.items = [];
-					render_details();
+				if (seq !== refresh_seq) {
 					return;
 				}
-				state.items = r.message.items || [];
+				const data = r.message || {};
+				state.items = data.items || [];
+
+				const trims = data.trims || [];
+				const model_set = !!dialog.get_value("vehicle_model");
+				dialog.set_df_property("vehicle_trim", "reqd", model_set && trims.length > 1 ? 1 : 0);
+
+				if (drop_invalid_colors(data)) {
+					refresh_matches();
+					return;
+				}
+				if (maybe_autofill(data)) {
+					// Field onchange clears caches and refreshes with the new value.
+					return;
+				}
+				if (
+					state.selected_item &&
+					!state.items.some((i) => i.item_code === state.selected_item)
+				) {
+					state.selected_item = null;
+				}
+				if (!state.selected_item && state.items.length === 1) {
+					state.selected_item = state.items[0].item_code;
+				}
 				render_details();
 			},
 		});
 	}
 
 	function add_selected() {
+		// Dialog already ran get_values() (with validation) before this primary action.
+		const model = dialog.get_value("vehicle_model");
+		const trim = dialog.get_value("vehicle_trim");
+		if (model && dialog.fields_dict.vehicle_trim.df.reqd && !trim) {
+			frappe.msgprint(__("Please select a Trim."));
+			return;
+		}
 		if (!state.selected_item) {
 			if ((state.items || []).length > 1) {
 				frappe.msgprint(__("Several items match. Pick one."));
@@ -270,13 +388,18 @@ erpcloud_elafauto.vehicle_picker.open = function (frm) {
 		dialog.hide();
 	}
 
+	clear_all_link_caches();
 	dialog.show();
 	refresh_matches();
 };
 
 erpcloud_elafauto.vehicle_picker.add_item = function (frm, item_code, qty) {
-	const row = frm.add_child("items");
 	const qty_value = cint(qty) || 1;
+	// Reuse the standard empty first row instead of adding a second row under it.
+	let row = erpcloud_elafauto.vehicle_picker.find_blank_item_row(frm.doc.items);
+	if (!row) {
+		row = frm.add_child("items");
+	}
 	return frappe.model
 		.set_value(row.doctype, row.name, "item_code", item_code)
 		.then(() => {
