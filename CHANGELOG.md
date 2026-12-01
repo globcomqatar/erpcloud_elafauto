@@ -4,6 +4,10 @@ All notable changes to ERPCloud ElafAuto (`erpcloud_elafauto`) are recorded here
 
 The app version is `erpcloud_elafauto.__version__` (also the flit/pyproject dynamic version).
 
+## 15.0.5 - 2026-12-01
+
+- Fix: the Purchase Receipt item row form did not open (form present in the DOM at 0px height, no `grid-row-open` class), and Qty / Save could then appear stuck. Cause: the hidden `vehicle_details` Table Custom Field lived on Purchase Receipt Item (child-of-child). Opening the row form instantiates that Table as a Grid, and Frappe's `Grid.setup_fields` looks the field up on the parent DocType (`Purchase Receipt`), gets `None`, and `render()` throws before `grid-row-open` is applied. `.form-in-grid` stays `height: 0` until that class is set. The table is now a hidden field on Purchase Receipt, with `pr_detail` linking each row to its item. The Vehicle Details button stays on the item row form. Dialog behaviour is unchanged.
+
 ## 15.0.4 - 2026-12-01
 
 - Purchase Receipt Vehicle Details (Option A): a dialog on a serial-tracked item row lets the user enter Serial No, VIN, Chassis and Engine for each received unit. Save writes a hidden child table on the item (`Purchase Receipt Vehicle Detail`) and syncs the serial numbers onto the row's Serial No field (use serial/batch fields mode). On submit, after Serial Nos are created via the v15 Serial and Batch Bundle path, VIN / Chassis / Engine are written to each Serial No. Submit requires all three identifiers, and rejects duplicate serial lines and duplicate VIN / Chassis / Engine within the receipt or against existing Serial Nos. The existing Serial No unique-identifier hook is unchanged.
