@@ -1,8 +1,14 @@
-### ERPCloud ElafAuto
+# ERPCloud ElafAuto
 
-Enterprise Resource Planning ERPCloud Custom Development for ElafAuto Qatar
+Enterprise Resource Planning ERPCloud Custom Development for ElafAuto Qatar.
 
-### Installation
+Technical name: `erpcloud_elafauto`. Desk title and module: **ERPCloud ElafAuto**.
+
+Current version: **15.0.1** (first release). See [CHANGELOG.md](CHANGELOG.md).
+
+This custom app holds ElafAuto-specific extensions for ERPNext v15. It does not change Frappe or ERPNext core. Standard Brand is reused. Vehicle Model, Vehicle Trim, Exterior Color, Interior Color, and Other Option are masters in this app. Item gains vehicle Link fields and an Other Options table. Serial No gains VIN, Chassis Number, and Engine Number.
+
+## Installation
 
 You can install this app using the [bench](https://github.com/frappe/bench) CLI:
 
@@ -12,7 +18,9 @@ bench get-app $URL_OF_THIS_REPO --branch develop
 bench install-app erpcloud_elafauto
 ```
 
-### Contributing
+Required app: `erpnext` (ERPNext v15).
+
+## Contributing
 
 This app uses `pre-commit` for code formatting and linting. Please [install pre-commit](https://pre-commit.com/#installation) and enable it for this repository:
 
@@ -28,6 +36,6 @@ Pre-commit is configured to use the following tools for checking and formatting 
 - prettier
 - pyupgrade
 
-### License
+## License
 
 mit
