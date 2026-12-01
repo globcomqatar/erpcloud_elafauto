@@ -1,4 +1,4 @@
-# ERPCloud ElafAuto — self-test notes (v15.0.2)
+# ERPCloud ElafAuto — self-test notes (v15.0.3)
 
 Date: 1 Dec 2026 (Asia/Riyadh). Local build only. No push, no staging or production change, no live customer data.
 
@@ -79,3 +79,47 @@ Select Vehicle button above the items table on Quotation and Purchase Order. Dia
 - Disabled items are omitted. Sales-only items appear on Quotation and not on Purchase Order; purchase-only items the other way around.
 - A unique combination resolves to one Item; the same Brand/Model/Trim/colors with different Other Options returns two Items for the user to pick.
 - A System User with no roles cannot call `get_picker_options` (PermissionError).
+
+## 15.0.3 — Select Vehicle picker defect fixes (1 Dec 2026, Asia/Riyadh)
+
+Local build only. No push, no staging or production change, no live customer data. Fixes from a browser demo of the 15.0.2 picker, still under the Owner's slice-2 CLEAR.
+
+Commits on `feature/vehicle-masters` (no push):
+
+- `ac4afc46bc4acb107d78e297d23f1922542fb3f4` chore: bump ERPCloud ElafAuto to 15.0.3
+- `f1cf707dddb88c883aeb42bf0d8d3696a36349f9` fix: Select Vehicle dialog validation, link cache, and Add Item row
+- `b1f7c6f87e61d4fd260474642d2c12d5b4f7030b` test: cover picker dialog contract and item_code UOM/rate fill
+- `3e12aeaeaf01b9f347e483397281d025b10d4077` test: fix picker UOM/rate PO date and JS get_values check
+
+
+### Defects fixed
+
+1. Change handlers and Link `get_query` no longer call `dialog.get_values()`. They use `get_value` / `read_selection` only. Mandatory validation runs on the Add Item primary action. This stops stacked "Missing Values Required" popups while choosing Brand, Model, or Trim.
+2. Cascading Link queries always pass the current selections. The Frappe Link search cache (`$input.cache`) is cleared when a parent field changes, so Model/Trim are not left empty from a stale earlier query. A field is auto-filled when exactly one option exists. Trim is required on Add Item only when more than one trim exists for the selected Model. Lookups and matching items work with Brand + Model alone. Link fields use `only_select` so no "create" action appears in the dropdown.
+3. Add Item reuses a blank row already in the items table (`find_blank_item_row`) instead of leaving an empty first row above the new line.
+4. After choosing one of several matching Items (radio list), the dialog shows that item's code, name, Other Options, and (on Quotation) stock on hand before Add Item.
+5. UOM, rate, and amount from the standard `item_code` path (`erpnext.stock.get_item_details.get_item_details`, the method the client trigger calls) were checked on document values, not only the grid.
+
+### Commands and results (actual)
+
+1. `bench --site elafauto.local run-tests --app erpcloud_elafauto --skip-test-records` — **Ran 17 tests in 2.552s — OK** (17 passed, 0 failed). This is the previous 14 tests plus: Brand+Model is enough for item/trim lookup; picker JS does not call `get_values()` without ignore_errors; `get_item_details` plus inserted draft Quotation and Purchase Order fill UOM, rate, and amount.
+2. `bench build --app erpcloud_elafauto` — succeeded (101.576 ms).
+
+### UOM / rate / amount verification (document values)
+
+On `elafauto.local`, `get_item_details` (same method the item_code client trigger calls):
+
+- Quotation / EA Demo Selling / `EA-DEMO-CS35-FO-RED-2026`: UOM Nos, price_list_rate 75000, rate 75000, amount 75000 (QAR).
+- Purchase Order / EA Demo Buying / `EA-FLEET-HUNTER-LX-WHITE-2026`: UOM Nos, price_list_rate 62000, rate 62000 (QAR).
+
+Existing draft document rows (not submitted):
+
+- Quotation `SAL-QTN-2026-00001` item `EA-DEMO-ALSVIN-FO-RED-2026`: UOM Nos, qty 1, rate 75000, amount 75000, price_list_rate 75000.
+- Purchase Order `PUR-ORD-2026-00001` item `EA-FLEET-HUNTER-LX-WHITE-2026`: UOM Nos, qty 1, rate 62000, amount 62000, price_list_rate 62000.
+
+Unit test `test_item_code_trigger_fills_uom_rate_and_amount` inserted a draft Quotation (qty 2 at 88000 → amount 176000) and a draft Purchase Order (qty 1 at 64000 → amount 64000); both assertions passed, documents were not submitted, and the test transaction rolled back.
+
+### Decisions
+
+- Trim is no longer always mandatory in the dialog. It is required on Add Item only when the selected Model has more than one trim; a single trim is auto-filled.
+- Link search cache is a Frappe Control Link behaviour (cached by doctype + search term, not by filters). Clearing it on parent changes is a client-side fix; core was not edited.
