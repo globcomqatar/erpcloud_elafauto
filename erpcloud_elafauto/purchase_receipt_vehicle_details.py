@@ -3,7 +3,6 @@
 
 import frappe
 from frappe import _
-from frappe.model.document import Document
 from frappe.utils import cint, cstr
 
 from erpnext.stock.doctype.serial_no.serial_no import get_serial_nos
@@ -12,6 +11,7 @@ from erpcloud_elafauto.serial_no_validation import UNIQUE_FIELDS
 
 DETAILS_FIELD = "vehicle_details"
 DETAILS_DOCTYPE = "Purchase Receipt Vehicle Detail"
+ITEM_LINK_FIELD = "pr_detail"
 
 
 def is_serial_item(item_code):
@@ -64,85 +64,40 @@ def _unique_keep_order(values):
 	return out
 
 
-def _detail_rows(item):
-	return list(item.get(DETAILS_FIELD) or [])
-
-
 def _detail_serial(row):
-	return cstr(row.get("serial_no") if not isinstance(row, dict) else row.get("serial_no")).strip()
+	return cstr(row.get("serial_no")).strip()
 
 
-def load_vehicle_details(doc, method=None):
-	"""Load nested vehicle-detail rows (Frappe does not fetch child-of-child automatically)."""
-	if not getattr(doc, "meta", None) or not doc.meta.get_field("items"):
-		return
-	for item in doc.get("items") or []:
-		if not item.name:
-			item.set(DETAILS_FIELD, item.get(DETAILS_FIELD) or [])
-			continue
-		# Keep in-memory rows (e.g. unsaved form payload) if already present
-		if item.get(DETAILS_FIELD):
-			continue
-		rows = frappe.get_all(
-			DETAILS_DOCTYPE,
-			filters={
-				"parent": item.name,
-				"parenttype": "Purchase Receipt Item",
-				"parentfield": DETAILS_FIELD,
-			},
-			fields=["name", "serial_no", "vin_number", "chassis_number", "engine_number", "idx"],
-			order_by="idx",
-		)
-		item.set(DETAILS_FIELD, rows)
+def details_for_item(doc, item):
+	"""Vehicle-detail rows on the Purchase Receipt that belong to this item row."""
+	if not item or not item.name:
+		return []
+	rows = []
+	for d in doc.get(DETAILS_FIELD) or []:
+		if cstr(d.get(ITEM_LINK_FIELD)) == cstr(item.name):
+			rows.append(d)
+	return rows
 
 
-def onload(doc, method=None):
-	load_vehicle_details(doc)
-
-
-def _normalize_details(item):
-	docs = []
-	for idx, row in enumerate(_detail_rows(item), start=1):
-		if isinstance(row, Document):
-			d = row
-		else:
-			data = dict(row)
-			data["doctype"] = DETAILS_DOCTYPE
-			d = frappe.get_doc(data)
-		d.parent = item.name
-		d.parenttype = "Purchase Receipt Item"
-		d.parentfield = DETAILS_FIELD
-		d.idx = idx
+def _normalize_details(doc):
+	item_names = {cstr(i.name) for i in doc.get("items") or [] if i.name}
+	for d in doc.get(DETAILS_FIELD) or []:
 		if d.get("serial_no"):
 			d.serial_no = cstr(d.serial_no).strip()
 		for field, _label in UNIQUE_FIELDS:
 			if d.get(field):
 				d.set(field, cstr(d.get(field)).strip())
-		docs.append(d)
-	item.set(DETAILS_FIELD, docs)
-	return docs
+		link = cstr(d.get(ITEM_LINK_FIELD)).strip()
+		if link:
+			d.set(ITEM_LINK_FIELD, link)
+		if link and item_names and link not in item_names:
+			# stale pointer; leave it for validation to report if needed
+			pass
 
 
-def persist_vehicle_details(doc, method=None):
-	"""Save nested vehicle-detail rows under each Purchase Receipt Item."""
-	if doc.flags.get("in_vehicle_details_persist"):
-		return
-	if not frappe.db.exists("DocType", DETAILS_DOCTYPE):
-		return
-	doc.flags.in_vehicle_details_persist = True
-	try:
-		for item in doc.get("items") or []:
-			if not item.name:
-				continue
-			_normalize_details(item)
-			item.update_child_table(DETAILS_FIELD)
-	finally:
-		doc.flags.in_vehicle_details_persist = False
-
-
-def sync_serial_field_from_details(item):
-	"""Keep the standard Serial No field in sync with the vehicle-detail rows."""
-	serials = [_detail_serial(d) for d in _detail_rows(item) if _detail_serial(d)]
+def sync_serial_field_from_details(doc, item):
+	"""Keep the standard Serial No field in sync with this item's vehicle-detail rows."""
+	serials = [_detail_serial(d) for d in details_for_item(doc, item) if _detail_serial(d)]
 	if not serials:
 		return
 	item.serial_no = "\n".join(serials)
@@ -150,15 +105,13 @@ def sync_serial_field_from_details(item):
 
 
 def validate(doc, method=None):
-	# Sync typed serials onto the item row so drafts and submit use the same list.
+	_normalize_details(doc)
 	for item in doc.get("items") or []:
-		if _detail_rows(item):
-			_normalize_details(item)
-			sync_serial_field_from_details(item)
+		if details_for_item(doc, item):
+			sync_serial_field_from_details(doc, item)
 
 
 def before_submit(doc, method=None):
-	load_vehicle_details(doc)
 	_validate_vehicle_details_for_submit(doc)
 
 
@@ -169,12 +122,12 @@ def _validate_vehicle_details_for_submit(doc):
 	for item in doc.get("items") or []:
 		if not is_vehicle_item(item.item_code):
 			continue
-		_normalize_details(item)
-		sync_serial_field_from_details(item)
+		sync_serial_field_from_details(doc, item)
 		serials = get_row_serial_nos(item)
-		details = { _detail_serial(d): d for d in _detail_rows(item) if _detail_serial(d) }
+		item_details = details_for_item(doc, item)
+		details = {_detail_serial(d): d for d in item_details if _detail_serial(d)}
 
-		if len(details) != len(_detail_rows(item)):
+		if len(details) != len(item_details):
 			frappe.throw(
 				_("Row {0}: each vehicle detail line must have a unique Serial No.").format(item.idx)
 			)
@@ -196,16 +149,10 @@ def _validate_vehicle_details_for_submit(doc):
 
 		for serial in serials:
 			d = details[serial]
-			blank = [
-				label
-				for field, label in UNIQUE_FIELDS
-				if not cstr(d.get(field)).strip()
-			]
+			blank = [label for field, label in UNIQUE_FIELDS if not cstr(d.get(field)).strip()]
 			if blank:
 				frappe.throw(
-					_("Row {0}, Serial No {1}: enter {2}.").format(
-						item.idx, serial, ", ".join(blank)
-					)
+					_("Row {0}, Serial No {1}: enter {2}.").format(item.idx, serial, ", ".join(blank))
 				)
 
 			if serial in seen_serials:
@@ -240,11 +187,10 @@ def _validate_vehicle_details_for_submit(doc):
 
 def apply_vehicle_details_on_submit(doc, method=None):
 	"""Write VIN / Chassis / Engine onto Serial Nos created by the receipt bundle."""
-	load_vehicle_details(doc)
 	for item in doc.get("items") or []:
 		if not is_vehicle_item(item.item_code):
 			continue
-		for d in _detail_rows(item):
+		for d in details_for_item(doc, item):
 			serial = _detail_serial(d)
 			if not serial:
 				continue

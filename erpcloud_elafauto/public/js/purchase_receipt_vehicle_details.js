@@ -37,6 +37,10 @@ erpcloud_elafauto.purchase_receipt_vehicle_details.row_serials = function (row) 
 		);
 };
 
+erpcloud_elafauto.purchase_receipt_vehicle_details.details_for_row = function (frm, row) {
+	return (frm.doc.vehicle_details || []).filter((d) => (d.pr_detail || "") === row.name);
+};
+
 erpcloud_elafauto.purchase_receipt_vehicle_details.read_grid = function (dialog) {
 	// Read table data directly. Do not call dialog.get_values() (mandatory validation).
 	const field = dialog.fields_dict.details;
@@ -54,12 +58,14 @@ erpcloud_elafauto.purchase_receipt_vehicle_details.open = function (frm, cdt, cd
 	}
 
 	const open_with = (serials) => {
-		const existing = (row.vehicle_details || []).map((d) => ({
-			serial_no: d.serial_no || "",
-			vin_number: d.vin_number || "",
-			chassis_number: d.chassis_number || "",
-			engine_number: d.engine_number || "",
-		}));
+		const existing = erpcloud_elafauto.purchase_receipt_vehicle_details
+			.details_for_row(frm, row)
+			.map((d) => ({
+				serial_no: d.serial_no || "",
+				vin_number: d.vin_number || "",
+				chassis_number: d.chassis_number || "",
+				engine_number: d.engine_number || "",
+			}));
 		let data = existing.length ? existing : serials.map((s) => ({ serial_no: s }));
 		const qty = cint(row.qty) || 0;
 		if (!data.length && qty) {
@@ -144,9 +150,19 @@ function save_details(dialog, frm, cdt, cdn) {
 		.filter((d) => d.serial_no || d.vin_number || d.chassis_number || d.engine_number);
 
 	const row = frappe.get_doc(cdt, cdn);
-	row.vehicle_details = [];
+	// Replace this item's rows on the parent Purchase Receipt table (not a child-of-child).
+	(frm.doc.vehicle_details || []).slice().forEach((d) => {
+		if ((d.pr_detail || "") === row.name) {
+			frappe.model.clear_doc(d.doctype, d.name);
+		}
+	});
 	rows.forEach((d) => {
-		const child = frappe.model.add_child(row, "Purchase Receipt Vehicle Detail", "vehicle_details");
+		const child = frappe.model.add_child(
+			frm.doc,
+			"Purchase Receipt Vehicle Detail",
+			"vehicle_details"
+		);
+		child.pr_detail = row.name;
 		child.serial_no = d.serial_no;
 		child.vin_number = d.vin_number;
 		child.chassis_number = d.chassis_number;
@@ -162,6 +178,7 @@ function save_details(dialog, frm, cdt, cdn) {
 			frappe.model.set_value(cdt, cdn, "received_qty", serials.length);
 		}
 	}
+	frm.refresh_field("vehicle_details");
 	frm.refresh_field("items");
 	frm.dirty();
 	dialog.hide();

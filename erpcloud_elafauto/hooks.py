@@ -255,7 +255,7 @@ doctype_js = {
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
-# ERPCloud ElafAuto 15.0.4 — vehicle masters, picker, and Purchase Receipt Vehicle Details
+# ERPCloud ElafAuto 15.0.5 — vehicle masters, picker, and Purchase Receipt Vehicle Details
 # ---------------------------------------------------------------------------
 fixtures = [
 	{"dt": "Custom Field", "filters": [["module", "=", "ERPCloud ElafAuto"]]},
@@ -269,11 +269,8 @@ doc_events = {
 		"validate": "erpcloud_elafauto.serial_no_validation.validate_unique_identifiers",
 	},
 	"Purchase Receipt": {
-		"onload": "erpcloud_elafauto.purchase_receipt_vehicle_details.onload",
 		"validate": "erpcloud_elafauto.purchase_receipt_vehicle_details.validate",
 		"before_submit": "erpcloud_elafauto.purchase_receipt_vehicle_details.before_submit",
-		"after_insert": "erpcloud_elafauto.purchase_receipt_vehicle_details.persist_vehicle_details",
-		"on_update": "erpcloud_elafauto.purchase_receipt_vehicle_details.persist_vehicle_details",
 		"on_submit": "erpcloud_elafauto.purchase_receipt_vehicle_details.apply_vehicle_details_on_submit",
 	},
 }

@@ -33,7 +33,6 @@ function toggle_row_button(frm, cdt, cdn) {
 	const apply = (show) => {
 		if (grid_row && grid_row.toggle_display) {
 			grid_row.toggle_display("vehicle_details_btn", show);
-			grid_row.toggle_display("vehicle_details", false);
 		}
 	};
 	if (!row.item_code) {
