@@ -1,4 +1,4 @@
-# ERPCloud ElafAuto — self-test notes (v15.0.5)
+# ERPCloud ElafAuto — self-test notes (v15.0.6)
 
 Date: 1 Dec 2026 (Asia/Riyadh). Local build only. No push, no staging or production change, no live customer data.
 
@@ -230,3 +230,40 @@ No Purchase Receipts remain on `elafauto.local`. The only Serial No left is slic
 7. Then use Vehicle Details as in 15.0.4: enter unique Serial No / VIN / Chassis / Engine (do not reuse `EADEMO00000000001`), Save the dialog, Save the receipt, Submit, and confirm identifiers on the new Serial Nos.
 
 Playwright-free verification covered meta, the Grid.setup_fields lookup, the full test suite, and leftover-data checks. A real pencil-click / Total Quantity / Ctrl+S path in a browser was not driven from this box.
+
+
+## 15.0.6 — VIN / Chassis / Engine fields on the Purchase Receipt item row (1 Dec 2026, Asia/Riyadh)
+
+Local only. No push, no staging or production change, no live customer data. Owner CLEAR (typed): build Option A as three small text fields next to Serial No, and drop the Vehicle Details dialog.
+
+### Root cause of the 15.0.5 submit failure (brief)
+
+Draft `MAT-PRE-2026-00001` (local synthetic, later deleted) stored two `vehicle_details` rows with VIN / Chassis / Engine filled, and the item Serial No field had `EA-LIVE-0001` / `EA-LIVE-0002`. `pr_detail` was still the temporary client name `new-purchase-receipt-item-fytxwlaxmq`, while the saved item row name was `9o4tejmtos`. Submit looked up details by the saved item name, found none, and threw "Vehicle Details are missing for Serial No EA-LIVE-0001, EA-LIVE-0002." No EA-LIVE Serial Nos were created.
+
+### What changed
+
+- Removed: Vehicle Details button, hidden Table on Purchase Receipt, child DocType `Purchase Receipt Vehicle Detail`, and the dialog JS. Patch `replace_vehicle_details_dialog_with_item_fields` deletes only those app artifacts.
+- Added: Custom Fields `vin_numbers`, `chassis_numbers`, `engine_numbers` (Small Text, labels VIN / Chassis / Engine, no descriptions) on Purchase Receipt Item, `insert_after` Serial No, `depends_on` `use_serial_batch_fields === 1`. Client script also hides them when the item does not have `has_serial_no`.
+- Server: validate trims CR / CRLF / whitespace on pasted lines. before_submit (serial-tracked items) requires line counts equal to the v15 `get_serial_nos` count, no blank lines, no duplicates within a field or across rows, and identifiers not already used on another Serial No. on_submit writes the three values onto each Serial No by line position. Existing Serial No unique hook is unchanged.
+
+### Commands and results (actual)
+
+1. `bench --site elafauto.local migrate` — succeeded. Patch `replace_vehicle_details_dialog_with_item_fields` deleted the button, the hidden table field, and DocType `Purchase Receipt Vehicle Detail`. Custom Fields `vin_numbers`, `chassis_numbers`, `engine_numbers` (Small Text, labels VIN / Chassis / Engine) are on Purchase Receipt Item after `serial_no`, with `depends_on` `use_serial_batch_fields === 1`. Installed app version 15.0.6.
+2. `bench --site elafauto.local run-tests --app erpcloud_elafauto --skip-test-records` — **Ran 28 tests in 4.367s — OK** (28 passed, 0 failed). Coverage includes submit write-through, missing VIN, duplicates, VIN already on another Serial No, line-count mismatch, blank lines, Windows CRLF paste, re-save after edit, a NEW-doc insert with a temporary item row name, and metadata (dialog artifacts gone; identifier fields present; Serial No vehicle fields still the write targets).
+3. `bench build --app erpcloud_elafauto` — succeeded (87.077 ms). `list-apps` shows `erpcloud_elafauto 15.0.6 feature/vehicle-masters`. `/assets/erpcloud_elafauto/js/purchase_receipt.js` is 1374 bytes. The old `purchase_receipt_vehicle_details.js` is no longer served. `vehicle_picker.js` is cache-busted with `?v=15.0.6`.
+
+### Site data
+
+Local synthetic draft `MAT-PRE-2026-00001` was deleted after inspection, including cancelled leftover GL / Stock Ledger entries from the failed submit. No Purchase Receipts remain. The only Serial No left is slice-1 `EA-DEMO-SN-0001` (VIN `EADEMO00000000001`). No `EA-LIVE-0001` / `EA-LIVE-0002` Serial Nos were created.
+
+### Live demo must pass (hard-refresh first)
+
+1. Login as Administrator at http://127.0.0.1:8020/app/purchase-receipt/new
+2. Supplier **EA Demo Supplier**, warehouse **Stores - EATC**.
+3. Add item **EA-DEMO-ALSVIN-FO-RED-2026**, qty 2, rate 62000.
+4. The item row form must open. After Serial No, VIN, Chassis and Engine fields must be visible (Use Serial No / Batch Fields on). There is no Vehicle Details button or dialog.
+5. Enter two Serial Nos (one per line). Paste or type two VIN / Chassis / Engine values in the same order (do not reuse VIN `EADEMO00000000001`).
+6. Qty change updates Total Quantity; Save works.
+7. Submit. Open the new Serial Nos and confirm VIN / Chassis / Engine were written there.
+
+A real browser click-through was not driven from this box (the desktop Chrome session was left for the Owner's demo; no Playwright; headless Desk driving was not run).
