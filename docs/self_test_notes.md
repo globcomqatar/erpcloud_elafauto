@@ -213,7 +213,7 @@ Moved storage off the item row:
 
 1. `bench --site elafauto.local migrate` — succeeded. Patch deleted `Purchase Receipt Item-vehicle_details`. After migrate: Purchase Receipt Item has no `vehicle_details` field; button `vehicle_details_btn` is present and not hidden; Purchase Receipt has hidden Table `vehicle_details` (options `Purchase Receipt Vehicle Detail`). `get_docfield("Purchase Receipt", "vehicle_details")` is now defined (the lookup that used to throw). Installed app version 15.0.5.
 2. `bench --site elafauto.local run-tests --app erpcloud_elafauto --skip-test-records` — **Ran 23 tests in 3.602s — OK** (23 passed, 0 failed). Previous 22 plus the new metadata regression. Test data rolled back.
-3. `bench build --app erpcloud_elafauto` and Desk restart — recorded after the build step in this same section below, if sizes are filled in later.
+3. `bench build --app erpcloud_elafauto` — succeeded (87.711 ms). `list-apps` shows `erpcloud_elafauto 15.0.5 feature/vehicle-masters`. Asset sizes after build: `/assets/erpcloud_elafauto/js/purchase_receipt_vehicle_details.js` **5411** bytes (was 4861 in 15.0.4); `purchase_receipt.js` **1169** bytes (was 1223). `app_include_js` URLs include `?v=15.0.5` so a stale cached copy of the 15.0.4 script is not reused. `assets.json` mtime feeds Frappe `build_version` / `_version_number` (localStorage metadata cache).
 
 ### Site data after the fix
 

@@ -27,8 +27,8 @@ required_apps = ["erpnext"]
 # include js, css files in header of desk.html
 # app_include_css = "/assets/erpcloud_elafauto/css/erpcloud_elafauto.css"
 app_include_js = [
-	"/assets/erpcloud_elafauto/js/vehicle_picker.js",
-	"/assets/erpcloud_elafauto/js/purchase_receipt_vehicle_details.js",
+	"/assets/erpcloud_elafauto/js/vehicle_picker.js?v=15.0.5",
+	"/assets/erpcloud_elafauto/js/purchase_receipt_vehicle_details.js?v=15.0.5",
 ]
 
 # include js, css files in header of web template
