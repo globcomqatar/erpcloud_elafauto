@@ -4,6 +4,11 @@ All notable changes to ERPCloud ElafAuto (`erpcloud_elafauto`) are recorded here
 
 The app version is `erpcloud_elafauto.__version__` (also the flit/pyproject dynamic version).
 
+## 15.0.6 - 2026-12-01
+
+- Purchase Receipt receiving (Owner CLEAR, Option A): drop the Vehicle Details dialog, button, hidden child table, and `Purchase Receipt Vehicle Detail` DocType. Enter VIN, Chassis and Engine as three Small Text fields on the Purchase Receipt Item row, immediately after Serial No (visible when Use Serial No / Batch Fields is on and the item has serial numbers). One value per line, in the same order as the Serial No lines (Excel-column paste; CR / CRLF is trimmed). On submit, after the v15 Serial and Batch Bundle creates the Serial Nos, identifiers are written by line position onto the existing Serial No VIN / Chassis / Engine fields. Submit requires matching line counts, rejects blank or duplicate lines, and rejects identifiers already used on another Serial No. The Serial No unique-identifier hook is unchanged.
+- The 15.0.5 live-demo submit failure ("Vehicle Details are missing for Serial No …") was caused by the dialog keying hidden child rows to the item's temporary client name (`new-purchase-receipt-item-…`). After the first save that name is replaced by a hash, so submit could not match the stored rows even though Serial No on the item had been filled.
+
 ## 15.0.5 - 2026-12-01
 
 - Fix: the Purchase Receipt item row form did not open (form present in the DOM at 0px height, no `grid-row-open` class), and Qty / Save could then appear stuck. Cause: the hidden `vehicle_details` Table Custom Field lived on Purchase Receipt Item (child-of-child). Opening the row form instantiates that Table as a Grid, and Frappe's `Grid.setup_fields` looks the field up on the parent DocType (`Purchase Receipt`), gets `None`, and `render()` throws before `grid-row-open` is applied. `.form-in-grid` stays `height: 0` until that class is set. The table is now a hidden field on Purchase Receipt, with `pr_detail` linking each row to its item. The Vehicle Details button stays on the item row form. Dialog behaviour is unchanged.
