@@ -589,7 +589,8 @@ class TestVehiclePicker(FrappeTestCase):
 	def test_picker_js_does_not_validate_until_primary_action(self):
 		js_path = Path(frappe.get_app_path("erpcloud_elafauto", "public", "js", "vehicle_picker.js"))
 		js = js_path.read_text()
-		bare_get_values = re.findall(r"\.get_values\s*\(\s*\)", js)
+		code_only = re.sub(r"//.*?$", "", js, flags=re.M)
+		bare_get_values = re.findall(r"\.get_values\s*\(\s*\)", code_only)
 		self.assertEqual(
 			bare_get_values,
 			[],
@@ -674,7 +675,8 @@ class TestVehiclePicker(FrappeTestCase):
 				"conversion_rate": 1,
 				"plc_conversion_rate": 1,
 				"price_list_currency": "QAR",
-				"items": [{"item_code": self.item_a2.name, "qty": 1}],
+				"schedule_date": frappe.utils.today(),
+				"items": [{"item_code": self.item_a2.name, "qty": 1, "schedule_date": frappe.utils.today()}],
 			}
 		)
 		# Warehouse is mandatory for stock items on this company's PO

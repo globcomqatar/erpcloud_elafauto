@@ -364,7 +364,7 @@ erpcloud_elafauto.vehicle_picker.open = function (frm) {
 	}
 
 	function add_selected() {
-		// Dialog already ran get_values() (with validation) before this primary action.
+		// Dialog already ran mandatory validation before this primary action.
 		const model = dialog.get_value("vehicle_model");
 		const trim = dialog.get_value("vehicle_trim");
 		if (model && dialog.fields_dict.vehicle_trim.df.reqd && !trim) {
