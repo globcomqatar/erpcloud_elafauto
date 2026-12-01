@@ -8,7 +8,7 @@ app_license = "mit"
 # Apps
 # ------------------
 
-# required_apps = []
+required_apps = ["erpnext"]
 
 # Each item in the list will be shown as an app in the apps page
 # add_to_apps_screen = [
@@ -26,7 +26,9 @@ app_license = "mit"
 
 # include js, css files in header of desk.html
 # app_include_css = "/assets/erpcloud_elafauto/css/erpcloud_elafauto.css"
-# app_include_js = "/assets/erpcloud_elafauto/js/erpcloud_elafauto.js"
+app_include_js = [
+	"/assets/erpcloud_elafauto/js/vehicle_picker.js?v=15.0.6",
+]
 
 # include js, css files in header of web template
 # web_include_css = "/assets/erpcloud_elafauto/css/erpcloud_elafauto.css"
@@ -43,7 +45,12 @@ app_license = "mit"
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
-# doctype_js = {"doctype" : "public/js/doctype.js"}
+doctype_js = {
+	"Item": "public/js/item.js",
+	"Quotation": "public/js/quotation.js",
+	"Purchase Order": "public/js/purchase_order.js",
+	"Purchase Receipt": "public/js/purchase_receipt.js",
+}
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
@@ -247,3 +254,26 @@ app_license = "mit"
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+# ERPCloud ElafAuto 15.0.6 — vehicle masters, picker, and Purchase Receipt vehicle IDs
+# ---------------------------------------------------------------------------
+fixtures = [
+	{"dt": "Custom Field", "filters": [["module", "=", "ERPCloud ElafAuto"]]},
+]
+
+doc_events = {
+	"Item": {
+		"validate": "erpcloud_elafauto.item_validation.validate_vehicle_links",
+	},
+	"Serial No": {
+		"validate": "erpcloud_elafauto.serial_no_validation.validate_unique_identifiers",
+	},
+	"Purchase Receipt": {
+		"validate": "erpcloud_elafauto.purchase_receipt_vehicle_details.validate",
+		"before_submit": "erpcloud_elafauto.purchase_receipt_vehicle_details.before_submit",
+		"on_submit": "erpcloud_elafauto.purchase_receipt_vehicle_details.apply_vehicle_details_on_submit",
+	},
+}
+
+override_doctype_dashboards = {
+	"Brand": "erpcloud_elafauto.brand_dashboard.get_data",
+}
