@@ -5,7 +5,7 @@
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-from frappe.utils import flt, today
+from frappe.utils import cint, flt, today
 
 from erpcloud_elafauto.tests.test_vehicle_masters import (
 	_ensure_company,
@@ -71,7 +71,7 @@ def _build_pr(company, supplier, warehouse, item_code, qty, rate, details, do_no
 		pr.plc_conversion_rate = 1
 	cost_center = frappe.get_cached_value("Company", company, "cost_center")
 	uom = frappe.db.get_value("Item", item_code, "stock_uom")
-	item_row = pr.append(
+	pr.append(
 		"items",
 		{
 			"item_code": item_code,
@@ -88,18 +88,21 @@ def _build_pr(company, supplier, warehouse, item_code, qty, rate, details, do_no
 			"cost_center": cost_center,
 		},
 	)
-	for d in details:
-		item_row.append(
-			"vehicle_details",
-			{
-				"serial_no": d["serial_no"],
-				"vin_number": d.get("vin_number") or "",
-				"chassis_number": d.get("chassis_number") or "",
-				"engine_number": d.get("engine_number") or "",
-			},
-		)
 	if not do_not_save:
 		pr.insert()
+		item_row = pr.items[0]
+		for d in details:
+			pr.append(
+				"vehicle_details",
+				{
+					"pr_detail": item_row.name,
+					"serial_no": d["serial_no"],
+					"vin_number": d.get("vin_number") or "",
+					"chassis_number": d.get("chassis_number") or "",
+					"engine_number": d.get("engine_number") or "",
+				},
+			)
+		pr.save()
 	return pr
 
 
@@ -275,3 +278,33 @@ class TestPurchaseReceiptSerialNos(FrappeTestCase):
 		)
 		with self.assertRaises(frappe.ValidationError):
 			pr.submit()
+
+	def test_vehicle_details_table_is_on_purchase_receipt_not_item(self):
+		"""Regression: a Table field on Purchase Receipt Item breaks the row form.
+
+		Frappe Grid.setup_fields looks up the Table field on the parent DocType.
+		If it lives on Purchase Receipt Item, that lookup is None and render()
+		throws before grid-row-open is applied, so the form stays 0px high.
+		"""
+		pri = frappe.get_meta("Purchase Receipt Item")
+		self.assertIsNone(
+			pri.get_field("vehicle_details"),
+			"vehicle_details must not be a child-of-child field on Purchase Receipt Item",
+		)
+		btn = pri.get_field("vehicle_details_btn")
+		self.assertIsNotNone(btn)
+		self.assertEqual(btn.fieldtype, "Button")
+		self.assertFalse(cint(btn.hidden))
+
+		pr = frappe.get_meta("Purchase Receipt")
+		table = pr.get_field("vehicle_details")
+		self.assertIsNotNone(table)
+		self.assertEqual(table.fieldtype, "Table")
+		self.assertEqual(table.options, "Purchase Receipt Vehicle Detail")
+		self.assertTrue(cint(table.hidden))
+
+		child = frappe.get_meta("Purchase Receipt Vehicle Detail")
+		self.assertTrue(child.istable)
+		self.assertIsNotNone(child.get_field("pr_detail"))
+		self.assertIsNotNone(child.get_field("serial_no"))
+		self.assertIsNotNone(child.get_field("vin_number"))
