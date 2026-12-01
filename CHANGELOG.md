@@ -4,6 +4,10 @@ All notable changes to ERPCloud ElafAuto (`erpcloud_elafauto`) are recorded here
 
 The app version is `erpcloud_elafauto.__version__` (also the flit/pyproject dynamic version).
 
+## 15.0.7 - 2026-12-01
+
+- Frappe Cloud compatibility: add `[tool.bench.frappe-dependencies]` to `pyproject.toml` (`frappe` and `erpnext` both `>=15.0.0,<16.0.0`). Frappe Cloud refused to install the app without it ("Could not find a compatible Frappe version in pyproject.toml"). No functional change.
+
 ## 15.0.6 - 2026-12-01
 
 - Purchase Receipt receiving (Owner CLEAR, Option A): drop the Vehicle Details dialog, button, hidden child table, and `Purchase Receipt Vehicle Detail` DocType. Enter VIN, Chassis and Engine as three Small Text fields on the Purchase Receipt Item row, immediately after Serial No (visible when Use Serial No / Batch Fields is on and the item has serial numbers). One value per line, in the same order as the Serial No lines (Excel-column paste; CR / CRLF is trimmed). On submit, after the v15 Serial and Batch Bundle creates the Serial Nos, identifiers are written by line position onto the existing Serial No VIN / Chassis / Engine fields. Submit requires matching line counts, rejects blank or duplicate lines, and rejects identifiers already used on another Serial No. The Serial No unique-identifier hook is unchanged.
