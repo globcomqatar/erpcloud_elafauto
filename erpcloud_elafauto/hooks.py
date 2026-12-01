@@ -8,7 +8,7 @@ app_license = "mit"
 # Apps
 # ------------------
 
-# required_apps = []
+required_apps = ["erpnext"]
 
 # Each item in the list will be shown as an app in the apps page
 # add_to_apps_screen = [
@@ -43,7 +43,9 @@ app_license = "mit"
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
-# doctype_js = {"doctype" : "public/js/doctype.js"}
+doctype_js = {
+	"Item": "public/js/item.js",
+}
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
@@ -247,3 +249,21 @@ app_license = "mit"
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+# ERPCloud ElafAuto 15.0.1 — vehicle masters (local build)
+# ---------------------------------------------------------------------------
+fixtures = [
+	{"dt": "Custom Field", "filters": [["module", "=", "ERPCloud ElafAuto"]]},
+]
+
+doc_events = {
+	"Item": {
+		"validate": "erpcloud_elafauto.item_validation.validate_vehicle_links",
+	},
+	"Serial No": {
+		"validate": "erpcloud_elafauto.serial_no_validation.validate_unique_identifiers",
+	},
+}
+
+override_doctype_dashboards = {
+	"Brand": "erpcloud_elafauto.brand_dashboard.get_data",
+}
