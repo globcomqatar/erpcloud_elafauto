@@ -251,7 +251,7 @@ doctype_js = {
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
-# ERPCloud ElafAuto 15.0.2 — vehicle masters and Select Vehicle picker (local build)
+# ERPCloud ElafAuto 15.0.3 — vehicle masters and Select Vehicle picker (local build)
 # ---------------------------------------------------------------------------
 fixtures = [
 	{"dt": "Custom Field", "filters": [["module", "=", "ERPCloud ElafAuto"]]},

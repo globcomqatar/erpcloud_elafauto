@@ -4,6 +4,13 @@ All notable changes to ERPCloud ElafAuto (`erpcloud_elafauto`) are recorded here
 
 The app version is `erpcloud_elafauto.__version__` (also the flit/pyproject dynamic version).
 
+## 15.0.3 - 2026-12-01
+
+- Select Vehicle dialog: change handlers and Link queries read fields with `get_value` only. Mandatory validation (`get_values()`) runs on the Add Item action, so "Missing Values Required" no longer stacks while choosing Brand, Model, or Trim.
+- Cascading Link queries always use the current selections, clear the Link search cache when a parent field changes (Model no longer stays empty from a stale cache), and auto-fill a field when exactly one option exists. Trim is required on Add Item only when more than one trim exists for the selected Model.
+- Add Item fills a blank row already in the items table instead of leaving an empty row above the new line.
+- After picking one of several matching Items, the dialog shows that item's code, name, Other Options, and (on Quotation) stock on hand before Add Item.
+
 ## 15.0.2 - 2026-12-01
 
 - Select Vehicle picker (Option A) on Quotation and Purchase Order: a button above the items table opens a dialog with cascading Link fields Brand → Model → Trim → Exterior Color → Interior Color. Only combinations that exist on enabled Items are offered (sales items on Quotation, purchase items on Purchase Order). Exterior and Interior filter each other after Trim. Matching Other Options are shown read-only. Confirm adds the exact Item (qty 1) through the standard item_code path. If several Items still match, the user picks from a short list. Quotation shows stock on hand as information and does not block. Item code search is unchanged.
