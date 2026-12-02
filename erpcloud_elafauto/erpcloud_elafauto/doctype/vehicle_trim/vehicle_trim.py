@@ -12,3 +12,4 @@ class VehicleTrim(Document):
 			frappe.throw(_("Model is required."))
 		if not self.trim_name:
 			frappe.throw(_("Trim Name is required."))
+		self.model_code = (self.model_code or "").strip() or None

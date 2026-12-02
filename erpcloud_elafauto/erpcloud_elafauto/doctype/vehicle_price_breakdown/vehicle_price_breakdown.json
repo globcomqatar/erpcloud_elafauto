@@ -1,0 +1,642 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "naming_series:",
+ "creation": "2026-12-02 16:00:00.000000",
+ "doctype": "DocType",
+ "default_print_format": "Vehicle Price Breakdown",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "sales_consultant",
+  "date",
+  "column_break_header",
+  "quotation",
+  "sales_order",
+  "column_break_header2",
+  "customer",
+  "company",
+  "currency",
+  "amended_from",
+  "customer_section",
+  "customer_name",
+  "customer_qid",
+  "mobile_no",
+  "column_break_customer",
+  "email_id",
+  "address_display",
+  "vehicle_section",
+  "item_code",
+  "item_row",
+  "brand",
+  "vehicle_model",
+  "vehicle_trim",
+  "column_break_vehicle",
+  "exterior_color",
+  "interior_color",
+  "model_year",
+  "column_break_vehicle2",
+  "serial_no",
+  "chassis_number",
+  "engine_number",
+  "price_section",
+  "selling_price",
+  "payment_method",
+  "column_break_price",
+  "down_payment_type",
+  "down_payment_amount",
+  "down_payment_percent",
+  "column_break_price2",
+  "balance",
+  "total_amount_due",
+  "total_deal_price",
+  "instalment_section",
+  "interest_rate",
+  "years_charged",
+  "instalment_months",
+  "first_cheque_date",
+  "column_break_instalment",
+  "loan_amount",
+  "interest_amount",
+  "total_with_interest",
+  "monthly_instalment",
+  "rounding_difference",
+  "terms_section",
+  "payment_terms",
+  "column_break_terms",
+  "remark",
+  "free_services_section",
+  "free_registration",
+  "registration_note",
+  "free_insurance",
+  "insurance_note",
+  "column_break_free",
+  "free_window_tinting",
+  "window_tinting_note",
+  "free_service",
+  "service_note",
+  "checklist_section",
+  "doc_qid_copy",
+  "doc_passport_copy",
+  "doc_salary_certificate",
+  "doc_bank_statement",
+  "column_break_checklist",
+  "doc_credit_bureau_report",
+  "doc_work_contract",
+  "doc_national_address"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "options": "VPB-.YYYY.-",
+   "default": "VPB-.YYYY.-",
+   "reqd": 1,
+   "no_copy": 1,
+   "print_hide": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "sales_consultant",
+   "fieldtype": "Link",
+   "label": "Sales Consultant",
+   "options": "User",
+   "default": "__user",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "date",
+   "fieldtype": "Date",
+   "label": "Date",
+   "default": "Today",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_header",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "quotation",
+   "fieldtype": "Link",
+   "label": "Quotation",
+   "options": "Quotation",
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "sales_order",
+   "fieldtype": "Link",
+   "label": "Sales Order",
+   "options": "Sales Order",
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "column_break_header2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Customer",
+   "options": "Customer",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1,
+   "print_hide": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "read_only": 1,
+   "print_hide": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "options": "Vehicle Price Breakdown",
+   "read_only": 1,
+   "no_copy": 1,
+   "print_hide": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "customer_section",
+   "fieldtype": "Section Break",
+   "label": "Customer Details"
+  },
+  {
+   "fieldname": "customer_name",
+   "fieldtype": "Data",
+   "label": "Customer Name",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_global_search": 1
+  },
+  {
+   "fieldname": "customer_qid",
+   "fieldtype": "Data",
+   "label": "QID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "mobile_no",
+   "fieldtype": "Data",
+   "label": "Mobile",
+   "options": "Phone",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_customer",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "email_id",
+   "fieldtype": "Data",
+   "label": "Email",
+   "options": "Email",
+   "read_only": 1
+  },
+  {
+   "fieldname": "address_display",
+   "fieldtype": "Small Text",
+   "label": "Address",
+   "read_only": 1
+  },
+  {
+   "fieldname": "vehicle_section",
+   "fieldtype": "Section Break",
+   "label": "Vehicle Details"
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "label": "Vehicle",
+   "options": "Item",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "item_row",
+   "fieldtype": "Data",
+   "label": "Item Row",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1,
+   "print_hide": 1
+  },
+  {
+   "fieldname": "brand",
+   "fieldtype": "Link",
+   "label": "Brand",
+   "options": "Brand",
+   "read_only": 1,
+   "fetch_from": "item_code.brand"
+  },
+  {
+   "fieldname": "vehicle_model",
+   "fieldtype": "Link",
+   "label": "Model",
+   "options": "Vehicle Model",
+   "read_only": 1,
+   "fetch_from": "item_code.vehicle_model"
+  },
+  {
+   "fieldname": "vehicle_trim",
+   "fieldtype": "Link",
+   "label": "Trim",
+   "options": "Vehicle Trim",
+   "read_only": 1,
+   "fetch_from": "item_code.vehicle_trim"
+  },
+  {
+   "fieldname": "column_break_vehicle",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "exterior_color",
+   "fieldtype": "Link",
+   "label": "Exterior Color",
+   "options": "Exterior Color",
+   "read_only": 1,
+   "fetch_from": "item_code.exterior_color"
+  },
+  {
+   "fieldname": "interior_color",
+   "fieldtype": "Link",
+   "label": "Interior Color",
+   "options": "Interior Color",
+   "read_only": 1,
+   "fetch_from": "item_code.interior_color"
+  },
+  {
+   "fieldname": "model_year",
+   "fieldtype": "Data",
+   "label": "Model Year",
+   "read_only": 1,
+   "fetch_from": "item_code.model_year"
+  },
+  {
+   "fieldname": "column_break_vehicle2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "serial_no",
+   "fieldtype": "Link",
+   "label": "Serial No",
+   "options": "Serial No"
+  },
+  {
+   "fieldname": "chassis_number",
+   "fieldtype": "Data",
+   "label": "Chassis",
+   "read_only": 1,
+   "fetch_from": "serial_no.chassis_number"
+  },
+  {
+   "fieldname": "engine_number",
+   "fieldtype": "Data",
+   "label": "Engine",
+   "read_only": 1,
+   "fetch_from": "serial_no.engine_number"
+  },
+  {
+   "fieldname": "price_section",
+   "fieldtype": "Section Break",
+   "label": "Price Breakdown"
+  },
+  {
+   "fieldname": "selling_price",
+   "fieldtype": "Currency",
+   "label": "Cash Value",
+   "read_only": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "payment_method",
+   "fieldtype": "Select",
+   "label": "Payment Method",
+   "options": "Cash\nInstalment",
+   "default": "Cash",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_price",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "down_payment_type",
+   "fieldtype": "Select",
+   "label": "Down Payment Type",
+   "options": "Amount\nPercentage",
+   "default": "Amount",
+   "reqd": 1
+  },
+  {
+   "fieldname": "down_payment_amount",
+   "fieldtype": "Currency",
+   "label": "Down Payment",
+   "read_only_depends_on": "eval:doc.down_payment_type=='Percentage'",
+   "options": "currency"
+  },
+  {
+   "fieldname": "down_payment_percent",
+   "fieldtype": "Percent",
+   "label": "Down Payment %",
+   "read_only_depends_on": "eval:doc.down_payment_type=='Amount'"
+  },
+  {
+   "fieldname": "column_break_price2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "balance",
+   "fieldtype": "Currency",
+   "label": "Balance",
+   "read_only": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "total_amount_due",
+   "fieldtype": "Currency",
+   "label": "Total Amount Due",
+   "read_only": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "total_deal_price",
+   "fieldtype": "Currency",
+   "label": "Total Deal Price",
+   "read_only": 1,
+   "bold": 1,
+   "in_list_view": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "instalment_section",
+   "fieldtype": "Section Break",
+   "label": "Instalment",
+   "depends_on": "eval:doc.payment_method=='Instalment'"
+  },
+  {
+   "fieldname": "interest_rate",
+   "fieldtype": "Percent",
+   "label": "Interest Rate",
+   "depends_on": "eval:doc.payment_method=='Instalment'",
+   "mandatory_depends_on": "eval:doc.payment_method=='Instalment'"
+  },
+  {
+   "fieldname": "years_charged",
+   "fieldtype": "Select",
+   "label": "Years Charged",
+   "options": "\n1\n2\n3\n5",
+   "depends_on": "eval:doc.payment_method=='Instalment'",
+   "mandatory_depends_on": "eval:doc.payment_method=='Instalment'"
+  },
+  {
+   "fieldname": "instalment_months",
+   "fieldtype": "Int",
+   "label": "Instalment Months",
+   "depends_on": "eval:doc.payment_method=='Instalment'",
+   "mandatory_depends_on": "eval:doc.payment_method=='Instalment'"
+  },
+  {
+   "fieldname": "first_cheque_date",
+   "fieldtype": "Date",
+   "label": "First Cheque Date",
+   "depends_on": "eval:doc.payment_method=='Instalment'"
+  },
+  {
+   "fieldname": "column_break_instalment",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "loan_amount",
+   "fieldtype": "Currency",
+   "label": "Loan Amount",
+   "read_only": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "interest_amount",
+   "fieldtype": "Currency",
+   "label": "Interest Amount",
+   "read_only": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "total_with_interest",
+   "fieldtype": "Currency",
+   "label": "Total with Interest",
+   "read_only": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "monthly_instalment",
+   "fieldtype": "Currency",
+   "label": "Monthly Instalment",
+   "read_only": 1,
+   "bold": 1,
+   "options": "currency"
+  },
+  {
+   "fieldname": "rounding_difference",
+   "fieldtype": "Currency",
+   "label": "Rounding Difference",
+   "read_only": 1,
+   "depends_on": "eval:doc.rounding_difference",
+   "options": "currency"
+  },
+  {
+   "fieldname": "terms_section",
+   "fieldtype": "Section Break",
+   "label": "Terms"
+  },
+  {
+   "fieldname": "payment_terms",
+   "fieldtype": "Small Text",
+   "label": "Payment Terms"
+  },
+  {
+   "fieldname": "column_break_terms",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "remark",
+   "fieldtype": "Small Text",
+   "label": "Remark"
+  },
+  {
+   "fieldname": "free_services_section",
+   "fieldtype": "Section Break",
+   "label": "Free Services"
+  },
+  {
+   "fieldname": "free_registration",
+   "fieldtype": "Check",
+   "label": "Registration"
+  },
+  {
+   "fieldname": "registration_note",
+   "fieldtype": "Data",
+   "label": "Registration Note",
+   "depends_on": "eval:doc.free_registration"
+  },
+  {
+   "fieldname": "free_insurance",
+   "fieldtype": "Check",
+   "label": "Insurance"
+  },
+  {
+   "fieldname": "insurance_note",
+   "fieldtype": "Data",
+   "label": "Insurance Note",
+   "depends_on": "eval:doc.free_insurance"
+  },
+  {
+   "fieldname": "column_break_free",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "free_window_tinting",
+   "fieldtype": "Check",
+   "label": "Window Tinting"
+  },
+  {
+   "fieldname": "window_tinting_note",
+   "fieldtype": "Data",
+   "label": "Window Tinting Note",
+   "depends_on": "eval:doc.free_window_tinting"
+  },
+  {
+   "fieldname": "free_service",
+   "fieldtype": "Check",
+   "label": "Service"
+  },
+  {
+   "fieldname": "service_note",
+   "fieldtype": "Data",
+   "label": "Service Note",
+   "depends_on": "eval:doc.free_service"
+  },
+  {
+   "fieldname": "checklist_section",
+   "fieldtype": "Section Break",
+   "label": "Document Checklist"
+  },
+  {
+   "fieldname": "doc_qid_copy",
+   "fieldtype": "Check",
+   "label": "QID Copy"
+  },
+  {
+   "fieldname": "doc_passport_copy",
+   "fieldtype": "Check",
+   "label": "Passport Copy (Resident's)"
+  },
+  {
+   "fieldname": "doc_salary_certificate",
+   "fieldtype": "Check",
+   "label": "Employment/Salary Certificate"
+  },
+  {
+   "fieldname": "doc_bank_statement",
+   "fieldtype": "Check",
+   "label": "3-6 Months Bank Statement"
+  },
+  {
+   "fieldname": "column_break_checklist",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "doc_credit_bureau_report",
+   "fieldtype": "Check",
+   "label": "Credit Bureau Report"
+  },
+  {
+   "fieldname": "doc_work_contract",
+   "fieldtype": "Check",
+   "label": "Work Contract (if less than 6 months employed)"
+  },
+  {
+   "fieldname": "doc_national_address",
+   "fieldtype": "Check",
+   "label": "National Address Certificate"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-12-02 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ERPCloud ElafAuto",
+ "name": "Vehicle Price Breakdown",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "submit": 1,
+   "cancel": 1,
+   "amend": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1,
+   "share": 1
+  },
+  {
+   "role": "Sales Manager",
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "submit": 1,
+   "cancel": 1,
+   "amend": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1,
+   "share": 1
+  },
+  {
+   "role": "Sales User",
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "report": 1,
+   "share": 1
+  }
+ ],
+ "search_fields": "customer_name,item_code,quotation,sales_order",
+ "show_title_field_in_link": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "customer_name",
+ "track_changes": 1
+}

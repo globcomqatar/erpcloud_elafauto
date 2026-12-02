@@ -338,3 +338,53 @@ Headless Chrome 156 driven through the DevTools protocol against `http://127.0.0
 ### Not verified
 
 Frappe Cloud staging (not touched). Data Import and REST API inserts were covered by unit tests, not by running an import. The Select choice list in a real mouse-driven dropdown was checked through the field definition, not by clicking the dropdown.
+
+## 15.1.0 — Vehicle Price Breakdown (2 Dec 2026, Asia/Riyadh)
+
+Local build only. No push, no PR, no staging or production change, no live customer data.
+
+### Scope
+
+Branch `feature/vehicle-price-breakdown`, local, on top of `63d6659` (15.0.9, PR #4 branch). New submittable DocType Vehicle Price Breakdown, Create buttons on Quotation and Sales Order, Connections on both, Print Format, Customer QID custom field, workspace shortcut. See CHANGELOG 15.1.0.
+
+### Environment
+
+Same isolated bench: `/home/box/elafauto-local/frappe-bench`, site `elafauto.local`, `http://127.0.0.1:8020`.
+
+### Migrate and build (actual)
+
+`bench --site elafauto.local migrate` — exit 0; DocType, Print Format, `Customer-qid` and the workspace shortcut present afterwards. `bench build --app erpcloud_elafauto` — done; `/assets/erpcloud_elafauto/js/sales_order.js` HTTP 200.
+
+### Tests (actual)
+
+```
+bench --site elafauto.local run-tests --app erpcloud_elafauto --skip-test-records
+```
+
+Before: 71 tests. After: **Ran 92 tests, OK** (71 earlier + 21 in `tests/test_vehicle_price_breakdown.py`).
+
+New cases: Owner sample (48,000 / 9,000 / 7% / 2 years / 36 months -> 39,000, 5,460, 44,460, 1,235, 53,460); Cash; percentage down payment (18.75% -> 9,000; 25% -> 12,000); 5-year option (13,650 interest, 877.5 -> 878 monthly, rounding difference 30); whole-unit rounding with a negative difference; create from Quotation (customer, QID, vehicle, price prefilled; VPB- series); direct Sales Order without Quotation with Serial No chassis / engine, then submit; Sales Order made from a Quotation links both; Cash clears instalment fields; remark and free services do not change totals; validations (down payment above price, negative, percent over 100, years 4, months 0, no source, vehicle not on the document, payment method Bank); Serial No of another Item rejected; first vehicle row picked over a spare part row and another row selectable; cancelled Quotation rejected; Connections data for Quotation and Sales Order; meta (submittable, options, depends_on / mandatory_depends_on, no discount field, default print format, Customer QID); print renders; Create buttons and hooks.
+
+### Browser check (actual)
+
+Headless Chrome 156 through the DevTools protocol, logged in as the local Administrator. **18 of 18 checks passed**: demo record opens with instalment fields visible and totals 53,460 / 1,235; Sales Order shows Create > Vehicle Price Breakdown; Sales Order Connections tab shows Vehicle Price Breakdown with count 1; the button opens a new pre-filled breakdown (customer, QID, vehicle, Cash Value 48,000); instalment inputs hidden for Cash; on Instalment they show and become mandatory, and the live calculation gives 39,000 / 5,460 / 44,460 / 1,235 / 53,460; 25% down payment gives 12,000; back to Cash hides and clears them; Quotation shows Create > Vehicle Price Breakdown; print preview renders the form, totals and checklist. The new form opened by the button was not saved.
+
+### Local demo data
+
+Customer `EA Demo VPB Customer` (QID / mobile / email are dummy values), Price List `EA Demo VPB Selling` (48,000 for `EA-DEMO-ALSVIN-FO-RED-2026`), Model Year 2026 set on that demo Item, draft Sales Order `SAL-ORD-2026-00001`, draft Vehicle Price Breakdown `VPB-2026-00001` (Instalment, Owner sample numbers, Serial No `EA-DEMO-SN-0001`).
+
+### Not verified
+
+Frappe Cloud staging (not touched). PDF download (wkhtmltopdf) was not run; the HTML print view was. The Quotation's Connections card was checked through the dashboard data and a unit test, not on screen (no demo breakdown is linked to a Quotation).
+
+### 15.1.0 follow-up: Select Vehicle on Sales Order, Color Code, Model Code, automatic Item Code (2 Dec 2026, Asia/Riyadh)
+
+Local only, two further commits on `feature/vehicle-price-breakdown` (57f3136 untouched). No push, no PR, no staging, no deploy.
+
+- `bench --site elafauto.local migrate` and `bench build --app erpcloud_elafauto` ran clean. Site Item Naming By is "Item Code" (checked through `frappe.db.get_default`).
+- Frappe order of events checked in `naming.set_new_name`: `before_naming` -> controller `autoname` -> `before_validate`. Hence the code is set in `before_naming`.
+- Tests: 92 before, **114 after, OK** (`tests/test_codes_and_so_picker.py`, 22 tests). Colours / Trim fields and list flags, unique-if-set Color Code (trim, case-insensitive, blank never clashes, same code allowed on the other master), field order and `fetch_from` of Model Code, code builder (missing codes give no code), Interior Color and year excluded, preview endpoint, server fallback from blank code, typed code kept, duplicate generated code rejected with a clear message, no invention when codes are missing, opt-out flag, spare parts untouched, existing Item never renamed, Naming Series mode left alone, Sales Order picker served (with stock information), a direct Sales Order and a Sales Order made from a Quotation both insert, JS wiring. All earlier Item Name tests pass unchanged.
+- Browser (headless Chrome, local Administrator): **20 of 20 checks passed**: Exterior / Interior Color lists show Color Name and Color Code; Vehicle Trim list shows Model Code; on a new Item Model Code is fetched read-only right after Trim, the code ALS3-R01 appears once Trim and Exterior are set, Interior Color does not change it, it follows Exterior Color to ALS3-W01, a typed code is kept when the colour changes again, Item Name is still generated; an existing Item opens clean with its own code; a new Sales Order shows Select Vehicle, the dialog cascades Brand / Model / Trim / colours, shows the matched Item with stock information, and Add Item fills the row (qty 1, rate 75,000); a saved draft Sales Order keeps both the picker and Create > Vehicle Price Breakdown. Nothing from the new forms was saved.
+- Local demo values set for the check: Model Code `ALS3` on trim Alsvin Full Option; Color Code `R01` (EA Red), `W01` (EA White), `IBK` (EA Black interior).
+
+Not verified: Frappe Cloud; Data Import of a CSV with blank Item Code (covered by the API-style unit test, not by an import run); submitting a Sales Order built with the picker; saving a Sales Order from the picker in the browser; Naming Series mode on the form (unit test only).

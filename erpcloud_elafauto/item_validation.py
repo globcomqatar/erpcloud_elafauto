@@ -34,6 +34,36 @@ def before_validate(doc, method=None):
 	set_vehicle_item_name(doc)
 
 
+def before_naming(doc, method=None):
+	"""Item before_naming hook: suggest Item Code from Model Code and Color Code.
+
+	Frappe names an Item right after before_naming and before before_validate, so the code has to
+	be set here. Only for NEW vehicle Items whose Item Code is blank, so a code the caller supplied
+	is never touched, and only while Item Naming By is "Item Code" (with "Naming Series" the
+	series owns the code). Saved Items are never renamed. Opt out with
+	`doc.flags.skip_vehicle_item_code = True` (`skip_vehicle_item_defaults` also opts out).
+	"""
+	if doc.flags.get("skip_vehicle_item_code") or doc.flags.get("skip_vehicle_item_defaults"):
+		return
+	if cstr(doc.get("item_code")).strip():
+		return
+	if not (is_vehicle_item(doc) or doc.get("vehicle_trim")):
+		return
+	if frappe.db.get_default("item_naming_by") == "Naming Series":
+		return
+	code = build_item_code(doc.get("vehicle_trim"), doc.get("exterior_color"))["item_code"]
+	if not code:
+		return
+	if frappe.db.exists("Item", code):
+		frappe.throw(
+			_("Item Code {0} (Model Code and Exterior Color Code) already exists. Type a different Item Code.").format(
+				frappe.bold(code)
+			),
+			title=_("Duplicate Item Code"),
+		)
+	doc.item_code = code
+
+
 def is_vehicle_item(doc):
 	"""A vehicle item is any Item with Brand or Model set (Trim implies Model and Brand)."""
 	return bool(doc.get("brand") or doc.get("vehicle_model"))
@@ -67,6 +97,55 @@ def apply_new_vehicle_item_defaults(doc):
 		return
 	if cint(doc.get("is_stock_item")) and not cint(doc.get("has_serial_no")):
 		doc.has_serial_no = 1
+
+
+def validate_color_code(doc, method=None):
+	"""Color Code on Exterior / Interior Color: optional, trimmed, unique among the same master."""
+	code = cstr(doc.get("color_code")).strip()
+	doc.color_code = code or None
+	if not code:
+		return
+	clash = frappe.db.sql(
+		f"select name from `tab{doc.doctype}` where lower(color_code) = %s and name != %s limit 1",
+		(code.lower(), doc.name or ""),
+	)
+	if clash:
+		frappe.throw(
+			_("Color Code {0} is already used by {1} {2}.").format(
+				frappe.bold(code), _(doc.doctype), clash[0][0]
+			),
+			title=_("Duplicate Color Code"),
+		)
+
+
+SEPARATOR = "-"
+
+
+def build_item_code(vehicle_trim=None, exterior_color=None):
+	"""Item Code = {Model Code}-{Color Code}.
+
+	Model Code comes from the Vehicle Trim, Color Code from the Exterior Color. The Interior Color
+	and the Model Year are not part of the code. item_code is None until both codes are known.
+	"""
+	model_code = ""
+	color_code = ""
+	if cstr(vehicle_trim).strip():
+		model_code = cstr(frappe.db.get_value("Vehicle Trim", vehicle_trim, "model_code")).strip()
+	if cstr(exterior_color).strip():
+		color_code = cstr(frappe.db.get_value("Exterior Color", exterior_color, "color_code")).strip()
+	item_code = SEPARATOR.join([model_code, color_code]) if model_code and color_code else None
+	return {"item_code": item_code, "model_code": model_code, "color_code": color_code}
+
+
+@frappe.whitelist()
+def get_item_code_preview(vehicle_trim=None, exterior_color=None):
+	"""Live Item Code suggestion for the Item form. Same builder as the server hook."""
+	if not frappe.has_permission("Item", "read"):
+		frappe.throw(_("You do not have permission to read Item."), frappe.PermissionError)
+	out = build_item_code(vehicle_trim, exterior_color)
+	out["exists"] = bool(out["item_code"] and frappe.db.exists("Item", out["item_code"]))
+	out["naming_by"] = frappe.db.get_default("item_naming_by") or "Item Code"
+	return out
 
 
 def _title(doctype, name, title_field):

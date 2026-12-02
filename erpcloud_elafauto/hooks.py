@@ -27,7 +27,7 @@ required_apps = ["erpnext"]
 # include js, css files in header of desk.html
 # app_include_css = "/assets/erpcloud_elafauto/css/erpcloud_elafauto.css"
 app_include_js = [
-	"/assets/erpcloud_elafauto/js/vehicle_picker.js?v=15.0.6",
+	"/assets/erpcloud_elafauto/js/vehicle_picker.js?v=15.1.0",
 ]
 
 # include js, css files in header of web template
@@ -48,6 +48,7 @@ app_include_js = [
 doctype_js = {
 	"Item": "public/js/item.js",
 	"Quotation": "public/js/quotation.js",
+	"Sales Order": "public/js/sales_order.js",
 	"Purchase Order": "public/js/purchase_order.js",
 	"Purchase Receipt": "public/js/purchase_receipt.js",
 }
@@ -254,7 +255,7 @@ doctype_js = {
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
-# ERPCloud ElafAuto 15.0.9 — vehicle masters, picker, and Purchase Receipt vehicle IDs
+# ERPCloud ElafAuto 15.1.0 — vehicle masters, picker, Purchase Receipt vehicle IDs, Vehicle Price Breakdown
 # ---------------------------------------------------------------------------
 fixtures = [
 	{"dt": "Custom Field", "filters": [["module", "=", "ERPCloud ElafAuto"]]},
@@ -262,6 +263,7 @@ fixtures = [
 
 doc_events = {
 	"Item": {
+		"before_naming": "erpcloud_elafauto.item_validation.before_naming",
 		"before_validate": "erpcloud_elafauto.item_validation.before_validate",
 	},
 	"Serial No": {
@@ -276,4 +278,6 @@ doc_events = {
 
 override_doctype_dashboards = {
 	"Brand": "erpcloud_elafauto.brand_dashboard.get_data",
+	"Quotation": "erpcloud_elafauto.selling_dashboards.get_quotation_data",
+	"Sales Order": "erpcloud_elafauto.selling_dashboards.get_sales_order_data",
 }
