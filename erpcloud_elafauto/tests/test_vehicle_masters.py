@@ -121,7 +121,6 @@ class TestVehicleMasters(FrappeTestCase):
 				"vehicle_trim": trim.name,
 				"exterior_color": "EA Red",
 				"interior_color": "EA Black",
-				"model_year": 2026,
 				"other_options": [{"other_option": "Sunroof"}],
 			}
 		).insert()
@@ -146,7 +145,6 @@ class TestVehicleMasters(FrappeTestCase):
 				"is_stock_item": 0,
 				"brand": self.brand_a,
 				"vehicle_model": model_b.name,
-				"model_year": 2026,
 			}
 		)
 		with self.assertRaises(frappe.ValidationError):
@@ -199,7 +197,6 @@ class TestVehicleMasters(FrappeTestCase):
 					"is_stock_item": 1,
 					"has_serial_no": 1,
 					"brand": self.brand_a,
-					"model_year": 2026,
 				}
 			).insert()
 

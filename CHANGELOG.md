@@ -4,6 +4,19 @@ All notable changes to ERPCloud ElafAuto (`erpcloud_elafauto`) are recorded here
 
 The app version is `erpcloud_elafauto.__version__` (also the flit/pyproject dynamic version).
 
+## 15.0.9 - 2026-12-02
+
+Changes on top of 15.0.8 (Owner CLEAR, t1386u / t1387u). Item Name is now a suggestion that is kept, not a value that is rebuilt.
+
+- **Model Year is now a Select, optional everywhere.** Options are `2035` down to `2000` (newest first) with a blank first option. The Int field of 15.0.8 and its mandatory rule are gone: no server or form enforcement, no range check. The only check left: a value, if set, must be one of the listed years. Placement is unchanged (after Interior Color; Other Options follows it). A set year is still added to the end of the generated name; a blank year is skipped.
+- **Item Name is editable and never overwritten.** The read-only lock on the form is removed, and the "rebuilt on every save" behaviour of 15.0.8 is gone. For a vehicle Item (Brand or Model set) the server generates a name only when there is none: `item_name` is blank, or the document is NEW and `item_name` equals `item_code` (the placeholder the Item form copies in). A name that exists is never replaced on insert or on any later save. The 140-character guard now applies to a generated name only (a typed name is not checked by this app).
+- **Live preview rule (Item form).** The suggestion is written into Item Name only on a NEW Item, and only if, at that moment, Item Name is empty, or still equals the last suggestion the script wrote, or equals Item Code. Once the user types their own name, the suggestion stops following the vehicle details. A saved Item is never rewritten by the preview. Over 140 characters the suggestion is not written; an orange alert is shown.
+- **Description** is filled with the Item Name only when it is empty. It is no longer kept in step with later name changes.
+- **New vehicle Items default to stock + serial numbers.** On the Item form, when a Brand or Model is first chosen on a NEW Item, Maintain Stock and Has Serial No are ticked once; the user can untick them and they are not ticked again on that form. Server side, for NEW vehicle Items saved outside the Desk form (API, Data Import, scripts): if Maintain Stock is on and Has Serial No is off, Has Serial No is set to 1. Desk form saves are skipped (the form already decided), non-stock Items and existing Items are never touched, and a script can opt out with `doc.flags.skip_vehicle_item_defaults = True`. Limit: Frappe cannot tell an omitted checkbox from an explicit 0, so an API caller who wants a non-serial vehicle Item must use that flag or untick it after the first save.
+- **Migration.** Frappe refuses an Int to Select change on a Custom Field, so the fixture sync alone would fail on a site that has 15.0.8. New `pre_model_sync` patch `convert_model_year_to_select` changes the field at database level (Custom Field type and options, column int to varchar(140) through the standard schema updater), keeps stored years, and turns a stored `0` into empty. Safe to re-run; no effect on fresh installs. A year outside 2000 to 2035 (15.0.8 allowed 1990 to 1999) is kept in the database but must be changed before that Item can be saved again.
+- Fixtures: `Item-model_year` is now `Select` with the options above; `Item-other_options` still follows it.
+- No backfill, no rename of existing Items.
+
 ## 15.0.8 - 2026-12-02
 
 - Item Name is generated from the Vehicle section (Owner CLEAR, Option 2: server hook plus live preview). Format: `{Brand} Model {model_name} Exterior Color {exterior} Interior Color {interior} {trim_name} {Other Options} {Model Year}`, e.g. `CHANGAN Model CS95 Exterior Color Black Interior Color Gray Full Option 2026`. Model and Trim use their title values, not the Link names. A blank part is skipped together with its label. Other Options are joined by a space (option name only, no remarks). The year is last.
