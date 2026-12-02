@@ -259,6 +259,7 @@ doctype_js = {
 # ---------------------------------------------------------------------------
 fixtures = [
 	{"dt": "Custom Field", "filters": [["module", "=", "ERPCloud ElafAuto"]]},
+	{"dt": "Property Setter", "filters": [["module", "=", "ERPCloud ElafAuto"]]},
 ]
 
 doc_events = {

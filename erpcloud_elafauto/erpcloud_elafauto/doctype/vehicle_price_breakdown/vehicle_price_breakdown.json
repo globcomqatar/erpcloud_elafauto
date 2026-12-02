@@ -9,22 +9,22 @@
  "engine": "InnoDB",
  "field_order": [
   "naming_series",
-  "sales_consultant",
-  "date",
+  "customer",
+  "customer_name",
+  "mobile_no",
+  "customer_qid",
   "column_break_header",
   "quotation",
   "sales_order",
   "column_break_header2",
-  "customer",
+  "date",
   "company",
+  "sales_consultant",
   "currency",
   "amended_from",
   "customer_section",
-  "customer_name",
-  "customer_qid",
-  "mobile_no",
-  "column_break_customer",
   "email_id",
+  "column_break_customer",
   "address_display",
   "vehicle_section",
   "item_code",
@@ -37,9 +37,10 @@
   "interior_color",
   "model_year",
   "column_break_vehicle2",
-  "serial_no",
-  "chassis_number",
+  "vin_number",
   "engine_number",
+  "chassis_number",
+  "serial_no",
   "price_section",
   "selling_price",
   "payment_method",
@@ -49,7 +50,6 @@
   "down_payment_percent",
   "column_break_price2",
   "balance",
-  "total_amount_due",
   "total_deal_price",
   "instalment_section",
   "interest_rate",
@@ -90,30 +90,42 @@
   {
    "fieldname": "naming_series",
    "fieldtype": "Select",
-   "label": "Series",
-   "options": "VPB-.YYYY.-",
-   "default": "VPB-.YYYY.-",
+   "label": "Naming Series",
+   "options": "VPB-.YYYY.-.#####",
+   "default": "VPB-.YYYY.-.#####",
    "reqd": 1,
    "no_copy": 1,
    "print_hide": 1,
    "set_only_once": 1
   },
   {
-   "fieldname": "sales_consultant",
+   "fieldname": "customer",
    "fieldtype": "Link",
-   "label": "Sales Consultant",
-   "options": "User",
-   "default": "__user",
-   "reqd": 1,
-   "in_standard_filter": 1
+   "label": "Customer",
+   "options": "Customer",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
   },
   {
-   "fieldname": "date",
-   "fieldtype": "Date",
-   "label": "Date",
-   "default": "Today",
-   "reqd": 1,
-   "in_list_view": 1
+   "fieldname": "customer_name",
+   "fieldtype": "Data",
+   "label": "Customer Name",
+   "read_only": 1,
+   "hidden": 1,
+   "in_list_view": 1,
+   "in_global_search": 1
+  },
+  {
+   "fieldname": "mobile_no",
+   "fieldtype": "Data",
+   "label": "Mobile Number",
+   "options": "Phone"
+  },
+  {
+   "fieldname": "customer_qid",
+   "fieldtype": "Data",
+   "label": "QID"
   },
   {
    "fieldname": "column_break_header",
@@ -140,13 +152,12 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "customer",
-   "fieldtype": "Link",
-   "label": "Customer",
-   "options": "Customer",
-   "read_only": 1,
-   "in_standard_filter": 1,
-   "search_index": 1
+   "fieldname": "date",
+   "fieldtype": "Date",
+   "label": "Date",
+   "default": "Today",
+   "reqd": 1,
+   "in_list_view": 1
   },
   {
    "fieldname": "company",
@@ -155,6 +166,15 @@
    "options": "Company",
    "read_only": 1,
    "print_hide": 1
+  },
+  {
+   "fieldname": "sales_consultant",
+   "fieldtype": "Link",
+   "label": "Sales Consultant",
+   "options": "User",
+   "default": "__user",
+   "reqd": 1,
+   "in_standard_filter": 1
   },
   {
    "fieldname": "currency",
@@ -181,36 +201,15 @@
    "label": "Customer Details"
   },
   {
-   "fieldname": "customer_name",
-   "fieldtype": "Data",
-   "label": "Customer Name",
-   "read_only": 1,
-   "in_list_view": 1,
-   "in_global_search": 1
-  },
-  {
-   "fieldname": "customer_qid",
-   "fieldtype": "Data",
-   "label": "QID",
-   "read_only": 1
-  },
-  {
-   "fieldname": "mobile_no",
-   "fieldtype": "Data",
-   "label": "Mobile",
-   "options": "Phone",
-   "read_only": 1
-  },
-  {
-   "fieldname": "column_break_customer",
-   "fieldtype": "Column Break"
-  },
-  {
    "fieldname": "email_id",
    "fieldtype": "Data",
    "label": "Email",
    "options": "Email",
    "read_only": 1
+  },
+  {
+   "fieldname": "column_break_customer",
+   "fieldtype": "Column Break"
   },
   {
    "fieldname": "address_display",
@@ -295,24 +294,31 @@
    "fieldtype": "Column Break"
   },
   {
-   "fieldname": "serial_no",
-   "fieldtype": "Link",
-   "label": "Serial No",
-   "options": "Serial No"
-  },
-  {
-   "fieldname": "chassis_number",
-   "fieldtype": "Data",
-   "label": "Chassis",
-   "read_only": 1,
-   "fetch_from": "serial_no.chassis_number"
+   "fieldname": "vin_number",
+   "fieldtype": "Autocomplete",
+   "label": "VIN",
+   "in_list_view": 0,
+   "search_index": 1
   },
   {
    "fieldname": "engine_number",
    "fieldtype": "Data",
-   "label": "Engine",
-   "read_only": 1,
-   "fetch_from": "serial_no.engine_number"
+   "label": "Engine Number"
+  },
+  {
+   "fieldname": "chassis_number",
+   "fieldtype": "Data",
+   "label": "Chassis Number"
+  },
+  {
+   "fieldname": "serial_no",
+   "fieldtype": "Link",
+   "label": "Serial No",
+   "options": "Serial No",
+   "hidden": 1,
+   "no_copy": 1,
+   "print_hide": 1,
+   "search_index": 1
   },
   {
    "fieldname": "price_section",
@@ -373,13 +379,6 @@
    "options": "currency"
   },
   {
-   "fieldname": "total_amount_due",
-   "fieldtype": "Currency",
-   "label": "Total Amount Due",
-   "read_only": 1,
-   "options": "currency"
-  },
-  {
    "fieldname": "total_deal_price",
    "fieldtype": "Currency",
    "label": "Total Deal Price",
@@ -405,7 +404,7 @@
    "fieldname": "years_charged",
    "fieldtype": "Select",
    "label": "Years Charged",
-   "options": "\n1\n2\n3\n5",
+   "options": "\n1\n2\n3\n4\n5",
    "depends_on": "eval:doc.payment_method=='Instalment'",
    "mandatory_depends_on": "eval:doc.payment_method=='Instalment'"
   },
@@ -414,7 +413,7 @@
    "fieldtype": "Int",
    "label": "Instalment Months",
    "depends_on": "eval:doc.payment_method=='Instalment'",
-   "mandatory_depends_on": "eval:doc.payment_method=='Instalment'"
+   "read_only": 1
   },
   {
    "fieldname": "first_cheque_date",
@@ -583,7 +582,7 @@
  "index_web_pages_for_search": 0,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-02 16:00:00.000000",
+ "modified": "2026-12-02 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "ERPCloud ElafAuto",
  "name": "Vehicle Price Breakdown",
@@ -632,7 +631,7 @@
    "share": 1
   }
  ],
- "search_fields": "customer_name,item_code,quotation,sales_order",
+ "search_fields": "customer_name,item_code,quotation,sales_order,vin_number",
  "show_title_field_in_link": 0,
  "sort_field": "modified",
  "sort_order": "DESC",
