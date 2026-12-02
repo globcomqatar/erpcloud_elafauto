@@ -85,10 +85,10 @@ def _make_item(item_code, **kwargs):
 		"disabled": kwargs.pop("disabled", 0),
 	}
 	vals.update(kwargs)
-	# Vehicle items (Brand or Model set) require a Model Year
-	if vals.get("brand") or vals.get("vehicle_model"):
-		vals.setdefault("model_year", 2026)
-	return frappe.get_doc(vals).insert()
+	doc = frappe.get_doc(vals)
+	# These fixtures set has_serial_no explicitly; keep the server-side new-vehicle default out of it
+	doc.flags.skip_vehicle_item_defaults = True
+	return doc.insert()
 
 
 

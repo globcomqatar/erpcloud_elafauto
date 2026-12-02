@@ -1,10 +1,19 @@
 // Copyright (c) 2026, Globcom Qatar and contributors
 // For license information, please see license.txt
 
-// Vehicle Items (Brand or Model set): Item Name is generated from the vehicle details and is
-// read-only, and Model Year is mandatory. Spare parts (no Brand / Model) stay fully manual.
-// The server (erpcloud_elafauto.item_validation) is the source of truth; this script only shows
-// a live preview by calling the same builder.
+// Vehicle Items (Brand or Model set).
+//
+// Item Name: a SUGGESTION is built from the vehicle details (same builder as the server, through
+// get_item_name_preview). It never replaces a name that exists. On a NEW Item the suggestion is
+// written into Item Name only when, at that moment, Item Name is
+//   - empty, or
+//   - still the last suggestion this script wrote ("auto text"), or
+//   - equal to Item Code (ERPNext copies the code into an empty name; that is not a typed name).
+// As soon as the user types their own Item Name, the suggestion stops following the vehicle details.
+// Saved Items are never rewritten by this script. Item Name stays editable.
+//
+// Stock defaults: when a Brand or Model is first chosen on a NEW Item, Maintain Stock and Has Serial
+// No are ticked once. The user can untick them afterwards; they are not ticked again on this form.
 
 const EA_PREVIEW_DELAY = 250;
 
@@ -12,15 +21,36 @@ function ea_is_vehicle_item(frm) {
 	return Boolean(frm.doc.brand || frm.doc.vehicle_model);
 }
 
-function ea_sync_vehicle_state(frm) {
-	const vehicle = ea_is_vehicle_item(frm);
-	frm.set_df_property("item_name", "read_only", vehicle ? 1 : 0);
-	frm.toggle_reqd("model_year", vehicle);
+function ea_name_may_be_replaced(frm) {
+	const current = (frm.doc.item_name || "").trim();
+	if (!current) {
+		return true;
+	}
+	if (!frm.is_new()) {
+		return false;
+	}
+	return current === frm._ea_auto_name || current === (frm.doc.item_code || "").trim();
+}
+
+function ea_apply_new_item_defaults(frm) {
+	if (!frm.is_new() || frm._ea_defaults_applied || !ea_is_vehicle_item(frm)) {
+		return;
+	}
+	frm._ea_defaults_applied = true;
+	if (!frm.doc.is_stock_item) {
+		frm.set_value("is_stock_item", 1);
+	}
+	if (!frm.doc.has_serial_no) {
+		frm.set_value("has_serial_no", 1);
+	}
 }
 
 function ea_refresh_item_name(frm) {
-	ea_sync_vehicle_state(frm);
 	if (!ea_is_vehicle_item(frm)) {
+		return;
+	}
+	ea_apply_new_item_defaults(frm);
+	if (!ea_name_may_be_replaced(frm)) {
 		return;
 	}
 	clearTimeout(frm._ea_name_timer);
@@ -40,25 +70,32 @@ function ea_refresh_item_name(frm) {
 				},
 			},
 			callback(r) {
-				// Ignore answers that arrive after a newer change.
+				// Ignore answers that arrive after a newer change, and re-check the rule now: the
+				// user may have typed an Item Name while the request was running.
 				if (request_id !== frm._ea_name_request || !r.message) {
 					return;
 				}
 				const preview = r.message;
-				if (preview.item_name && preview.item_name !== frm.doc.item_name) {
-					frm.set_value("item_name", preview.item_name);
-				}
 				if (preview.length > preview.max_length) {
 					frappe.show_alert(
 						{
 							message: __(
-								"Generated Item Name is {0} characters; the limit is {1}. Shorten the Other Options.",
+								"Suggested Item Name is {0} characters; the limit is {1}. Type a shorter Item Name.",
 								[preview.length, preview.max_length]
 							),
 							indicator: "orange",
 						},
 						10
 					);
+					return;
+				}
+				if (
+					preview.item_name &&
+					preview.item_name !== frm.doc.item_name &&
+					ea_name_may_be_replaced(frm)
+				) {
+					frm._ea_auto_name = preview.item_name;
+					frm.set_value("item_name", preview.item_name);
 				}
 			},
 		});
@@ -77,9 +114,14 @@ frappe.ui.form.on("Item", {
 		}));
 	},
 
-	// Opening an existing item only syncs read-only / mandatory; it never rewrites the name.
-	refresh(frm) {
-		ea_sync_vehicle_state(frm);
+	onload(frm) {
+		frm._ea_auto_name = null;
+		frm._ea_defaults_applied = false;
+	},
+
+	after_save(frm) {
+		// Once saved, the name belongs to the user: it is never replaced by the suggestion.
+		frm._ea_auto_name = null;
 	},
 
 	brand(frm) {
@@ -102,12 +144,6 @@ frappe.ui.form.on("Item", {
 	interior_color: ea_refresh_item_name,
 	model_year: ea_refresh_item_name,
 	other_options_remove: ea_refresh_item_name,
-
-	validate(frm) {
-		if (ea_is_vehicle_item(frm) && !frm.doc.model_year) {
-			frappe.throw(__("Model Year is mandatory for vehicle items (when Brand or Model is set)."));
-		}
-	},
 });
 
 frappe.ui.form.on("Item Vehicle Option", {

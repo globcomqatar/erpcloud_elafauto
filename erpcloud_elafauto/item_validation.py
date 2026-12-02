@@ -3,26 +3,35 @@
 
 import frappe
 from frappe import _
-from frappe.utils import cint, cstr, getdate, nowdate, strip_html
+from frappe.utils import cint, cstr, strip_html
 
 # Standard Item.item_name is a Data field limited to 140 characters.
 ITEM_NAME_MAX_LENGTH = 140
-MODEL_YEAR_MIN = 1990
+
+# Model Year is a Select field, newest first, with a leading blank option.
+MODEL_YEAR_FIRST = 2000
+MODEL_YEAR_LAST = 2035
+MODEL_YEARS = [str(year) for year in range(MODEL_YEAR_LAST, MODEL_YEAR_FIRST - 1, -1)]
+MODEL_YEAR_OPTIONS = "\n".join([""] + MODEL_YEARS)
+
+# Desk form saves arrive through this command; API, Data Import and scripts do not.
+DESK_SAVE_COMMANDS = ("frappe.desk.form.save.savedocs",)
 
 
 def before_validate(doc, method=None):
 	"""Item before_validate hook.
 
-	Runs before the standard Item.validate so that the generated Item Name and Description are in
+	Runs before the standard Item.validate so that a generated Item Name and Description are in
 	place when ERPNext applies its own defaults (it copies item_name into an empty description).
+	Only vehicle Items (Brand or Model set) are touched; spare parts are left alone.
 	"""
 	validate_vehicle_links(doc)
-	if is_vehicle_item(doc):
-		validate_model_year(doc, required=True)
-		set_vehicle_item_name(doc)
-	else:
-		# Spare parts and other non-vehicle items: item_name stays manual. Model Year is optional.
-		validate_model_year(doc, required=False)
+	validate_model_year(doc)
+	if not is_vehicle_item(doc):
+		return
+	if doc.is_new():
+		apply_new_vehicle_item_defaults(doc)
+	set_vehicle_item_name(doc)
 
 
 def is_vehicle_item(doc):
@@ -30,21 +39,34 @@ def is_vehicle_item(doc):
 	return bool(doc.get("brand") or doc.get("vehicle_model"))
 
 
-def validate_model_year(doc, required=False):
-	year = cint(doc.get("model_year"))
-	if not year:
-		if required:
-			frappe.throw(
-				_("Model Year is mandatory for vehicle items (when Brand or Model is set)."),
-				title=_("Missing Model Year"),
-			)
-		return
-	max_year = getdate(nowdate()).year + 1
-	if not (MODEL_YEAR_MIN <= year <= max_year):
+def validate_model_year(doc):
+	"""Model Year is optional. A value, if set, must be one of the Select options."""
+	year = cstr(doc.get("model_year")).strip()
+	if year and year not in MODEL_YEARS:
 		frappe.throw(
-			_("Model Year must be a 4-digit year between {0} and {1}.").format(MODEL_YEAR_MIN, max_year),
+			_("Model Year {0} is not valid. Choose a year from {1} to {2}.").format(
+				year, MODEL_YEAR_FIRST, MODEL_YEAR_LAST
+			),
 			title=_("Invalid Model Year"),
 		)
+
+
+def apply_new_vehicle_item_defaults(doc):
+	"""Default Maintain Stock and Has Serial No for a NEW vehicle Item that is not saved from Desk.
+
+	On the Item form the client script sets both once, when a Brand or Model is first chosen, and the
+	user may then change them; the server must not undo that, so Desk form saves are skipped.
+	Frappe cannot tell an omitted checkbox from an explicit 0, so for every other insert (API, Data
+	Import, scripts) the rule is: Maintain Stock is on and Has Serial No is off -> Has Serial No = 1.
+	Items with Maintain Stock off are never touched. A script that really wants a non-serial vehicle
+	item sets `doc.flags.skip_vehicle_item_defaults = True` (or edits the item after the first save).
+	"""
+	if doc.flags.get("skip_vehicle_item_defaults"):
+		return
+	if frappe.form_dict.get("cmd") in DESK_SAVE_COMMANDS:
+		return
+	if cint(doc.get("is_stock_item")) and not cint(doc.get("has_serial_no")):
+		doc.has_serial_no = 1
 
 
 def _title(doctype, name, title_field):
@@ -118,32 +140,35 @@ def build_item_name_from_doc(doc):
 
 
 def set_vehicle_item_name(doc):
-	"""Overwrite item_name from the vehicle details; fill Description when it is empty.
+	"""Generate item_name for a vehicle Item only when there is no name yet.
 
-	Description is also kept in step when it still equals the previously generated name (i.e. it
-	was never edited by hand). A description written by hand is never overwritten.
+	A name that exists is never overwritten, on insert or on any later save. "No name yet" means:
+	- item_name is blank, or
+	- the document is NEW and item_name equals item_code (ERPNext's own placeholder: the Item form
+	  copies item_code into an empty item_name).
+	The 140-character guard applies to a generated name only. Description is filled with the Item
+	Name when it is empty; a description that exists is never changed.
 	"""
-	new_name = build_item_name_from_doc(doc)
-	if len(new_name) > ITEM_NAME_MAX_LENGTH:
-		frappe.throw(
-			_(
-				"The generated Item Name is {0} characters long; the limit is {1}. "
-				"Shorten the Other Options or use shorter vehicle master names. "
-				"Generated name: {2}"
-			).format(len(new_name), ITEM_NAME_MAX_LENGTH, new_name),
-			title=_("Item Name Too Long"),
-		)
+	current_name = cstr(doc.get("item_name")).strip()
+	item_code = cstr(doc.get("item_code")).strip()
+	needs_name = not current_name or (doc.is_new() and item_code and current_name == item_code)
 
-	if doc.is_new():
-		previous_name = cstr(doc.get("item_name")).strip()
-	else:
-		previous_name = cstr(frappe.db.get_value("Item", doc.name, "item_name")).strip()
+	if needs_name:
+		new_name = build_item_name_from_doc(doc)
+		if len(new_name) > ITEM_NAME_MAX_LENGTH:
+			frappe.throw(
+				_(
+					"The generated Item Name is {0} characters long; the limit is {1}. "
+					"Shorten the Other Options or use shorter vehicle master names, "
+					"or type the Item Name yourself. Generated name: {2}"
+				).format(len(new_name), ITEM_NAME_MAX_LENGTH, new_name),
+				title=_("Item Name Too Long"),
+			)
+		if new_name:
+			doc.item_name = new_name
 
-	description_text = strip_html(cstr(doc.get("description"))).strip()
-	if not description_text or description_text == previous_name:
-		doc.description = new_name
-
-	doc.item_name = new_name
+	if not strip_html(cstr(doc.get("description"))).strip() and cstr(doc.get("item_name")).strip():
+		doc.description = doc.item_name
 
 
 @frappe.whitelist()

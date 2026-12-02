@@ -300,3 +300,41 @@ Owner sample format; titles (not Link names) used for Model and Trim; Other Opti
 ### Not verified
 
 The Item form was not driven in a browser (no Playwright; no UI login was scripted). `item.js` passed `node --check`, is served at `/assets/erpcloud_elafauto/js/item.js`, and the preview method it calls is covered by a unit test. Live preview, read-only name, and the mandatory marker on Model Year still need a visual check in Desk.
+
+## 15.0.9 — Item Name kept, optional Select Model Year, new-vehicle stock/serial defaults (2 Dec 2026, Asia/Riyadh)
+
+Local build only. No push, no PR change, no staging or production change, no live customer data.
+
+### Scope
+
+Branch `feature/item-name-autogen-v2`, one commit on top of the pushed tip `6849062` (same tree as local `49ce26b`), so the PR #3 branch can be fast-forwarded later.
+
+1. Model Year: Int to Select (2035 down to 2000, blank first), optional everywhere, no range check; a value, if set, must be in the list.
+2. Item Name: editable and kept. Generated only when the name is empty (or, on a new document, equal to Item Code); never overwritten on save; live preview only fills while the name is empty, still the last suggestion, or equal to Item Code, on a new Item.
+3. New vehicle Items: Maintain Stock and Has Serial No default to on (form: once, client side; non-Desk inserts: server side).
+
+### Environment
+
+Same isolated bench: `/home/box/elafauto-local/frappe-bench`, site `elafauto.local`. Started from the 15.0.8 state (Int column).
+
+### Migrate from 15.0.8 (actual)
+
+Before: `tabItem.model_year` was `int(11)`, Custom Field `Int`. Sample years set on two demo Items (2026 and 1995); the rest were 0.
+
+`bench --site elafauto.local migrate` — exit 0. The new pre_model_sync patch ran. After: column `varchar(140)`, Custom Field `Select` (not mandatory, after interior_color, options 2035..2000), 2026 kept as `'2026'`, 1995 kept as `'1995'` (outside the list; kept, not blocked until that Item is saved), zero rows left holding `0` (now NULL). Fixture sync then ran without a fieldtype error. The sample values were reset afterwards.
+
+### Tests (actual)
+
+```
+bench --site elafauto.local run-tests --app erpcloud_elafauto --skip-test-records
+```
+
+Before the change (15.0.8): 51 tests. After: **Ran 71 tests, OK** (28 earlier tests + 43 in `tests/test_item_name_autogen.py`, rewritten for the new rules). The two 15.0.8 edits to `test_vehicle_masters.py` / `test_vehicle_picker.py` (a Model Year on every fixture Item) were removed; the picker helper now sets `doc.flags.skip_vehicle_item_defaults` so its explicit `has_serial_no` values stay as written.
+
+### Browser check (actual)
+
+Headless Chrome 156 driven through the DevTools protocol against `http://127.0.0.1:8020` as a temporary local-only System Manager user (created for the run, deleted afterwards, random password, never printed). **18 of 18 checks passed**: Model Year renders as a Select, newest first, not mandatory; field order interior_color, model_year, other_options; Item Name not read-only; Item Code copied into Item Name, then replaced by the suggestion when Brand is chosen; Maintain Stock and Has Serial No ticked once; suggestion follows Model, colours, Trim, and Model Year (year last); a typed name is not overwritten by later changes; unticked Has Serial No stays unticked; blank year gives a name without year; saving with no Model Year works and Description is filled from the name; after saving, changing details does not touch the name; a spare part form is untouched. The test Item created in the run was deleted.
+
+### Not verified
+
+Frappe Cloud staging (not touched). Data Import and REST API inserts were covered by unit tests, not by running an import. The Select choice list in a real mouse-driven dropdown was checked through the field definition, not by clicking the dropdown.
