@@ -4,9 +4,9 @@ Enterprise Resource Planning ERPCloud Custom Development for ElafAuto Qatar.
 
 Technical name: `erpcloud_elafauto`. Desk title and module: **ERPCloud ElafAuto**.
 
-Current version: **15.0.7**. See [CHANGELOG.md](CHANGELOG.md).
+Current version: **15.0.8**. See [CHANGELOG.md](CHANGELOG.md).
 
-This custom app holds ElafAuto-specific extensions for ERPNext v15. It does not change Frappe or ERPNext core. Standard Brand is reused. Vehicle Model, Vehicle Trim, Exterior Color, Interior Color, and Other Option are masters in this app. Item gains vehicle Link fields and an Other Options table. Serial No gains VIN, Chassis Number, and Engine Number. Quotations and Purchase Orders have a Select Vehicle picker that resolves an existing Item from Brand, Model, Trim, and colors. Purchase Receipts have a Vehicle Details dialog to enter Serial No, VIN, Chassis and Engine when receiving a vehicle.
+This custom app holds ElafAuto-specific extensions for ERPNext v15. It does not change Frappe or ERPNext core. Standard Brand is reused. Vehicle Model, Vehicle Trim, Exterior Color, Interior Color, and Other Option are masters in this app. Item gains vehicle Link fields, a Model Year field, and an Other Options table; for vehicle Items the Item Name is generated from these details. Serial No gains VIN, Chassis Number, and Engine Number. Quotations and Purchase Orders have a Select Vehicle picker that resolves an existing Item from Brand, Model, Trim, and colors. Purchase Receipts have a Vehicle Details dialog to enter Serial No, VIN, Chassis and Engine when receiving a vehicle.
 
 ## Installation
 

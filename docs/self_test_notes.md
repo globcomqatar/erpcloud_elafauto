@@ -267,3 +267,36 @@ Local synthetic draft `MAT-PRE-2026-00001` was deleted after inspection, includi
 7. Submit. Open the new Serial Nos and confirm VIN / Chassis / Engine were written there.
 
 A real browser click-through was not driven from this box (the desktop Chrome session was left for the Owner's demo; no Playwright; headless Desk driving was not run).
+
+## 15.0.8 — Item Name auto-generation and Model Year (2 Dec 2026, Asia/Riyadh)
+
+Local build only. No push, no staging or production change, no live customer data.
+
+### Scope
+
+Item Name built from the Vehicle section (server `before_validate` hook plus live preview on the Item form), new Item Custom Field Model Year (Int, after Interior Color, Other Options moved after it), Description fill, 140-character guard. Branch `feature/item-name-autogen` (off `feature/vehicle-masters`).
+
+### Environment
+
+Same isolated bench as above: `/home/box/elafauto-local/frappe-bench`, site `elafauto.local` (Frappe 15.125.0, ERPNext 15.124.3, Python 3.12).
+
+### Commands and results (actual)
+
+```
+bench --site elafauto.local migrate
+bench --site elafauto.local run-tests --app erpcloud_elafauto --skip-test-records
+```
+
+- Baseline before the change: Ran 28 tests, OK.
+- After the change: **Ran 51 tests, OK** (28 earlier + 23 new in `tests/test_item_name_autogen.py`).
+- Existing tests that create vehicle Items now set `model_year` (it is mandatory for vehicle Items): `_make_item` in `test_vehicle_picker.py`, and three inline Items in `test_vehicle_masters.py`.
+- Migrate applied the fixtures: Item field order is brand, vehicle_section, vehicle_model, vehicle_trim, vehicle_column_break, exterior_color, interior_color, **model_year**, other_options. `Item-model_year` is Int, `reqd=0`.
+- Existing demo Items on the local site were not changed (names unchanged, `model_year` empty): no backfill.
+
+### New test cases
+
+Owner sample format; titles (not Link names) used for Model and Trim; Other Options joined by space with year last; blank parts skip their literals; preview endpoint equals the builder; name overrides a typed name on insert; `item_code` unchanged; Description filled when empty (including empty rich-text HTML); a hand-written Description is kept; name and generated Description follow detail changes; remarks excluded; Trim-only infers Model and Brand; Model Year mandatory when Brand or Model is set; range 1990 to next year (1989, next year + 1, five digits, negative all rejected); Model Year not globally mandatory and ordered after Interior Color; spare part untouched; names over 140 rejected (nothing saved) and exactly 140 accepted.
+
+### Not verified
+
+The Item form was not driven in a browser (no Playwright; no UI login was scripted). `item.js` passed `node --check`, is served at `/assets/erpcloud_elafauto/js/item.js`, and the preview method it calls is covered by a unit test. Live preview, read-only name, and the mandatory marker on Model Year still need a visual check in Desk.
