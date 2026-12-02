@@ -254,7 +254,7 @@ doctype_js = {
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
-# ERPCloud ElafAuto 15.0.6 — vehicle masters, picker, and Purchase Receipt vehicle IDs
+# ERPCloud ElafAuto 15.0.8 — vehicle masters, picker, and Purchase Receipt vehicle IDs
 # ---------------------------------------------------------------------------
 fixtures = [
 	{"dt": "Custom Field", "filters": [["module", "=", "ERPCloud ElafAuto"]]},
@@ -262,7 +262,7 @@ fixtures = [
 
 doc_events = {
 	"Item": {
-		"validate": "erpcloud_elafauto.item_validation.validate_vehicle_links",
+		"before_validate": "erpcloud_elafauto.item_validation.before_validate",
 	},
 	"Serial No": {
 		"validate": "erpcloud_elafauto.serial_no_validation.validate_unique_identifiers",

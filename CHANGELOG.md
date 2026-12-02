@@ -4,6 +4,18 @@ All notable changes to ERPCloud ElafAuto (`erpcloud_elafauto`) are recorded here
 
 The app version is `erpcloud_elafauto.__version__` (also the flit/pyproject dynamic version).
 
+## 15.0.8 - 2026-12-02
+
+- Item Name is generated from the Vehicle section (Owner CLEAR, Option 2: server hook plus live preview). Format: `{Brand} Model {model_name} Exterior Color {exterior} Interior Color {interior} {trim_name} {Other Options} {Model Year}`, e.g. `CHANGAN Model CS95 Exterior Color Black Interior Color Gray Full Option 2026`. Model and Trim use their title values, not the Link names. A blank part is skipped together with its label. Other Options are joined by a space (option name only, no remarks). The year is last.
+- The name is rebuilt on every save of a vehicle Item (Brand or Model set), so it follows any change to the vehicle details. `item_name` is read-only on the form for vehicle Items; spare parts (no Brand or Model) stay manual and editable. `item_code` is never changed.
+- Description is filled with the same text when empty. It also follows later name changes while it still equals the previous generated name; a description written by hand is never overwritten.
+- A generated name longer than 140 characters (the standard Item Name limit) is rejected with a clear message. It is never truncated.
+- New Item Custom Field **Model Year** (Int), directly after Interior Color; Other Options now follows it. Mandatory for vehicle Items (enforced on the server and in the form), range 1990 to next calendar year. Not mandatory at field level, so spare parts still save.
+- Hook change: the Item `validate` hook is replaced by a `before_validate` hook (`erpcloud_elafauto.item_validation.before_validate`) that runs the existing Brand/Model/Trim consistency check, then the Model Year check, then the name build. It runs before ERPNext's own Item validate so ERPNext's "copy item name into an empty description" default does not pre-empt the generated text.
+- Item form script: live preview through `erpcloud_elafauto.item_validation.get_item_name_preview` (same builder as the server). Opening an existing Item does not change its name.
+- No backfill: existing Items keep their current names until they are next saved. Saving an existing Item with Brand or Model set requires a Model Year and then renames it.
+- Custom Field fixtures only (`Item-model_year` new, `Item-other_options` moved). No patch needed; `bench migrate` applies them.
+
 ## 15.0.7 - 2026-12-01
 
 - Frappe Cloud compatibility: add `[tool.bench.frappe-dependencies]` to `pyproject.toml` (`frappe` and `erpnext` both `>=15.0.0,<16.0.0`). Frappe Cloud refused to install the app without it ("Could not find a compatible Frappe version in pyproject.toml"). No functional change.
