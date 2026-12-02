@@ -12,6 +12,12 @@
 // As soon as the user types their own Item Name, the suggestion stops following the vehicle details.
 // Saved Items are never rewritten by this script. Item Name stays editable.
 //
+// Item Code: a SUGGESTION "{Model Code}-{Color Code}" (Model Code from the Trim, Color Code from the
+// Exterior Color; Interior Color and Model Year are not part of it). Written into Item Code only on a
+// NEW Item, and only while Item Code is empty or still the last suggestion this script wrote. A code the
+// user typed is never replaced; the field stays editable. Saved Items never change. Not used when
+// Item Naming By is "Naming Series".
+//
 // Stock defaults: when a Brand or Model is first chosen on a NEW Item, Maintain Stock and Has Serial
 // No are ticked once. The user can untick them afterwards; they are not ticked again on this form.
 
@@ -45,7 +51,66 @@ function ea_apply_new_item_defaults(frm) {
 	}
 }
 
+function ea_code_may_be_replaced(frm) {
+	if (!frm.is_new()) {
+		return false;
+	}
+	const current = (frm.doc.item_code || "").trim();
+	return !current || current === frm._ea_auto_code;
+}
+
+function ea_refresh_item_code(frm) {
+	if (!frm.is_new() || !(ea_is_vehicle_item(frm) || frm.doc.vehicle_trim)) {
+		return;
+	}
+	if (!ea_code_may_be_replaced(frm)) {
+		return;
+	}
+	clearTimeout(frm._ea_code_timer);
+	frm._ea_code_timer = setTimeout(() => {
+		const request_id = (frm._ea_code_request = (frm._ea_code_request || 0) + 1);
+		frappe.call({
+			method: "erpcloud_elafauto.item_validation.get_item_code_preview",
+			args: { vehicle_trim: frm.doc.vehicle_trim || "", exterior_color: frm.doc.exterior_color || "" },
+			callback(r) {
+				if (request_id !== frm._ea_code_request || !r.message || r.message.naming_by === "Naming Series") {
+					return;
+				}
+				const preview = r.message;
+				if (!preview.item_code) {
+					// Codes are not both known (any more): drop our own earlier suggestion only
+					if (frm._ea_auto_code && frm.doc.item_code === frm._ea_auto_code) {
+						const old_code = frm._ea_auto_code;
+						frm._ea_auto_code = null;
+						frm.set_value("item_code", "");
+						if (frm.doc.item_name === old_code) {
+							frm.set_value("item_name", "");
+						}
+					}
+					return;
+				}
+				if (preview.exists) {
+					frappe.show_alert(
+						{
+							message: __("Item Code {0} already exists. Type a different Item Code.", [
+								preview.item_code,
+							]),
+							indicator: "orange",
+						},
+						10
+					);
+				}
+				if (preview.item_code !== frm.doc.item_code && ea_code_may_be_replaced(frm)) {
+					frm._ea_auto_code = preview.item_code;
+					frm.set_value("item_code", preview.item_code);
+				}
+			},
+		});
+	}, EA_PREVIEW_DELAY);
+}
+
 function ea_refresh_item_name(frm) {
+	ea_refresh_item_code(frm);
 	if (!ea_is_vehicle_item(frm)) {
 		return;
 	}
@@ -116,12 +181,14 @@ frappe.ui.form.on("Item", {
 
 	onload(frm) {
 		frm._ea_auto_name = null;
+		frm._ea_auto_code = null;
 		frm._ea_defaults_applied = false;
 	},
 
 	after_save(frm) {
 		// Once saved, the name belongs to the user: it is never replaced by the suggestion.
 		frm._ea_auto_name = null;
+		frm._ea_auto_code = null;
 	},
 
 	brand(frm) {

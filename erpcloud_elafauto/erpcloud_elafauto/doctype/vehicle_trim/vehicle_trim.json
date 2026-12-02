@@ -8,7 +8,8 @@
   "engine": "InnoDB",
   "field_order": [
     "model",
-    "trim_name"
+    "trim_name",
+    "model_code"
   ],
   "fields": [
     {
@@ -32,11 +33,19 @@
       "in_standard_filter": 1,
       "label": "Trim Name",
       "reqd": 1
+    },
+    {
+      "allow_in_quick_entry": 1,
+      "fieldname": "model_code",
+      "fieldtype": "Data",
+      "in_list_view": 1,
+      "in_standard_filter": 1,
+      "label": "Model Code"
     }
   ],
   "index_web_pages_for_search": 1,
   "links": [],
-  "modified": "2026-12-01 13:00:00.000000",
+  "modified": "2026-12-02 17:00:00.000000",
   "modified_by": "Administrator",
   "module": "ERPCloud ElafAuto",
   "name": "Vehicle Trim",
@@ -92,7 +101,7 @@
     }
   ],
   "quick_entry": 1,
-  "search_fields": "trim_name,model",
+  "search_fields": "trim_name,model,model_code",
   "show_title_field_in_link": 1,
   "sort_field": "modified",
   "sort_order": "DESC",

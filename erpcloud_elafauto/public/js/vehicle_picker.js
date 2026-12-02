@@ -70,6 +70,13 @@ erpcloud_elafauto.vehicle_picker.clear_field_quietly = function (dialog, name) {
 	erpcloud_elafauto.vehicle_picker.clear_link_cache(field);
 };
 
+// Sales documents that show stock on hand as information (never blocks)
+erpcloud_elafauto.vehicle_picker.STOCK_DOCTYPES = ["Quotation", "Sales Order"];
+
+erpcloud_elafauto.vehicle_picker.shows_stock = function (frm) {
+	return erpcloud_elafauto.vehicle_picker.STOCK_DOCTYPES.includes(frm.doctype);
+};
+
 erpcloud_elafauto.vehicle_picker.find_blank_item_row = function (items) {
 	return (items || []).find((row) => !cstr(row.item_code).trim()) || null;
 };
@@ -215,7 +222,7 @@ erpcloud_elafauto.vehicle_picker.open = function (frm) {
 	}
 
 	function render_stock(item) {
-		if (frm.doctype !== "Quotation") {
+		if (!erpcloud_elafauto.vehicle_picker.shows_stock(frm)) {
 			return "";
 		}
 		if (item.stock_qty == null) {
@@ -261,7 +268,7 @@ erpcloud_elafauto.vehicle_picker.open = function (frm) {
 					.map((o) => escape_html(o.other_option))
 					.join(", ");
 				const stock =
-					frm.doctype === "Quotation" && item.stock_qty != null
+					erpcloud_elafauto.vehicle_picker.shows_stock(frm) && item.stock_qty != null
 						? ` · ${__("Stock")}: ${format_number(item.stock_qty)}`
 						: "";
 				return `<label style="display:block; margin-bottom: 8px; padding: 6px 8px; border: 1px solid var(--border-color); border-radius: 4px;">

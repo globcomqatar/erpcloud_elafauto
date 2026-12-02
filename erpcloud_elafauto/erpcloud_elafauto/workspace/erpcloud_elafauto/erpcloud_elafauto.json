@@ -1,6 +1,6 @@
 {
   "charts": [],
-  "content": "[{\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>ERPCloud ElafAuto</b></span>\",\"col\":12}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Vehicle Model\",\"col\":3}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Vehicle Trim\",\"col\":3}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Exterior Color\",\"col\":3}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Interior Color\",\"col\":3}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Other Option\",\"col\":3}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Item\",\"col\":3}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Serial No\",\"col\":3}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Brand\",\"col\":3}},{\"type\":\"spacer\",\"data\":{\"col\":12}},{\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Masters and Stock</b></span>\",\"col\":12}},{\"type\":\"card\",\"data\":{\"card_name\":\"Vehicle Masters\",\"col\":4}},{\"type\":\"card\",\"data\":{\"card_name\":\"Stock\",\"col\":4}}]",
+  "content": "[{\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>ERPCloud ElafAuto</b></span>\",\"col\":12}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Vehicle Model\",\"col\":3}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Vehicle Trim\",\"col\":3}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Exterior Color\",\"col\":3}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Interior Color\",\"col\":3}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Other Option\",\"col\":3}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Item\",\"col\":3}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Serial No\",\"col\":3}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Brand\",\"col\":3}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Vehicle Price Breakdown\",\"col\":3}},{\"type\":\"spacer\",\"data\":{\"col\":12}},{\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Masters and Stock</b></span>\",\"col\":12}},{\"type\":\"card\",\"data\":{\"card_name\":\"Vehicle Masters\",\"col\":4}},{\"type\":\"card\",\"data\":{\"card_name\":\"Stock\",\"col\":4}},{\"type\":\"card\",\"data\":{\"card_name\":\"Selling\",\"col\":4}}]",
   "creation": "2026-12-01 13:00:00.000000",
   "custom_blocks": [],
   "docstatus": 0,
@@ -117,9 +117,29 @@
       "link_type": "DocType",
       "onboard": 0,
       "type": "Link"
+    },
+    {
+      "hidden": 0,
+      "is_query_report": 0,
+      "label": "Selling",
+      "link_count": 1,
+      "link_type": "DocType",
+      "onboard": 0,
+      "type": "Card Break"
+    },
+    {
+      "dependencies": "",
+      "hidden": 0,
+      "is_query_report": 0,
+      "label": "Vehicle Price Breakdown",
+      "link_count": 0,
+      "link_to": "Vehicle Price Breakdown",
+      "link_type": "DocType",
+      "onboard": 0,
+      "type": "Link"
     }
   ],
-  "modified": "2026-12-01 13:00:00.000000",
+  "modified": "2026-12-02 16:00:00.000000",
   "modified_by": "Administrator",
   "module": "ERPCloud ElafAuto",
   "name": "ERPCloud ElafAuto",
@@ -186,6 +206,13 @@
       "doc_view": "List",
       "label": "Brand",
       "link_to": "Brand",
+      "type": "DocType"
+    },
+    {
+      "color": "Green",
+      "doc_view": "List",
+      "label": "Vehicle Price Breakdown",
+      "link_to": "Vehicle Price Breakdown",
       "type": "DocType"
     }
   ],
