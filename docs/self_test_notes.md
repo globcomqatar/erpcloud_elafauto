@@ -388,3 +388,15 @@ Local only, two further commits on `feature/vehicle-price-breakdown` (57f3136 un
 - Local demo values set for the check: Model Code `ALS3` on trim Alsvin Full Option; Color Code `R01` (EA Red), `W01` (EA White), `IBK` (EA Black interior).
 
 Not verified: Frappe Cloud; Data Import of a CSV with blank Item Code (covered by the API-style unit test, not by an import run); submitting a Sales Order built with the picker; saving a Sales Order from the picker in the browser; Naming Series mode on the form (unit test only).
+
+### 15.1.1 — Vehicle Price Breakdown fixes (2 Dec 2026, Asia/Riyadh)
+
+Local only, one commit on `feature/vehicle-price-breakdown` on top of `db2a8e3`. No push, no PR, no staging, no deploy.
+
+- Full suite: **131 tests, OK** (`bench --site elafauto.local run-tests --app erpcloud_elafauto`). `bench migrate` ran clean.
+- Real stock reservation checked: Sales Order SAL-ORD-2026-00002 with a Stock Reservation Entry on serial EA-LIVE-0001 gave a breakdown with VIN, Engine, Chassis filled from that unit. A Quotation breakdown lists only EA-LIVE-0002 in the VIN picker (the other unit is reserved); picking it fills Engine, Chassis and the hidden Serial No.
+- Browser (headless Chrome): three-column header, hidden Serial No, Instalment Months read-only and follows Years Charged live (12/24/36/48/60), Years Charged lists 1 to 5. Screenshots 20 to 24 under `/workspace/vpb-screens/`.
+- A local Property Setter for `naming_series` options (created by Frappe on the first document) had to be removed locally so the new options show; a site that already has one keeps `VPB-.YYYY.-` as its option, which produces the same names.
+
+Not verified: Frappe Cloud; PDF download; Data Import.
+

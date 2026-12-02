@@ -38,7 +38,6 @@ function vpb_calculate(frm) {
 		down_payment_amount: down_amount,
 		down_payment_percent: down_percent,
 		balance: balance,
-		total_amount_due: balance,
 		total_deal_price: selling_price,
 	};
 	if (doc.payment_method === "Instalment") {
@@ -48,11 +47,12 @@ function vpb_calculate(frm) {
 			prec
 		);
 		const total_with_interest = flt(loan + interest, prec);
-		const months = cint(doc.instalment_months);
+		const months = cint(doc.years_charged) * 12;
 		const monthly = months > 0 ? flt(vpb_round_half_up(total_with_interest / months), prec) : 0;
 		Object.assign(values, {
 			loan_amount: loan,
 			interest_amount: interest,
+			instalment_months: months,
 			total_with_interest: total_with_interest,
 			monthly_instalment: monthly,
 			rounding_difference:
@@ -67,7 +67,7 @@ function vpb_calculate(frm) {
 	if (Object.keys(changed).length) frm.set_value(changed);
 }
 
-function vpb_pull_source(frm) {
+function vpb_pull_source(frm, opts) {
 	if (frm.doc.docstatus !== 0) return;
 	if (!frm.doc.quotation && !frm.doc.sales_order) return;
 	frappe.call({
@@ -80,8 +80,82 @@ function vpb_pull_source(frm) {
 		callback(r) {
 			if (!r.message) return;
 			const values = Object.assign({}, r.message);
+			const vehicle = values.vehicle || {};
+			frm._vpb_customer_has = {
+				qid: !!values.customer_has_qid,
+				mobile: !!values.customer_has_mobile,
+			};
+			delete values.vehicle;
+			delete values.customer_has_qid;
+			delete values.customer_has_mobile;
 			if (frm.doc.quotation) delete values.quotation;
-			frm.set_value(values).then(() => vpb_calculate(frm));
+			// Mobile and QID typed here are kept when the Customer has none
+			if (!values.customer_qid) delete values.customer_qid;
+			if (!values.mobile_no) delete values.mobile_no;
+			// The reserved / recorded unit fills VIN, Engine and Chassis unless the user already has a unit
+			if (!(opts && opts.keep_vehicle) && vehicle.vin_number !== undefined) {
+				Object.assign(values, {
+					vin_number: vehicle.vin_number || "",
+					engine_number: vehicle.engine_number || "",
+					chassis_number: vehicle.chassis_number || "",
+					serial_no: vehicle.serial_no || "",
+				});
+			}
+			frm.set_value(values).then(() => {
+				vpb_calculate(frm);
+				vpb_toggle_customer_fields(frm);
+				vpb_load_vin_options(frm);
+			});
+		},
+	});
+}
+
+// Mobile and QID are data entry only while the Customer has none
+function vpb_toggle_customer_fields(frm) {
+	if (frm.doc.docstatus !== 0) return;
+	const has = frm._vpb_customer_has || {
+		qid: !!(frm.doc.__onload && frm.doc.__onload.customer_has_qid),
+		mobile: !!(frm.doc.__onload && frm.doc.__onload.customer_has_mobile),
+	};
+	frm.set_df_property("customer_qid", "read_only", has.qid ? 1 : 0);
+	frm.set_df_property("mobile_no", "read_only", has.mobile ? 1 : 0);
+}
+
+// VIN picker: in-stock units of the vehicle Item, shown by VIN. Any other VIN can still be typed.
+function vpb_load_vin_options(frm) {
+	const field = frm.fields_dict.vin_number;
+	if (!field || frm.doc.docstatus !== 0 || !frm.doc.item_code) return;
+	field.df.ignore_validation = 1;
+	frappe.call({
+		method: `${VPB_METHOD}.get_vin_options`,
+		args: {
+			item_code: frm.doc.item_code,
+			quotation: frm.doc.quotation || null,
+			sales_order: frm.doc.sales_order || null,
+			vpb: frm.is_new() ? null : frm.doc.name,
+		},
+		callback(r) {
+			field.set_data(r.message || []);
+		},
+	});
+}
+
+function vpb_fill_from_vin(frm) {
+	if (!frm.doc.item_code || !frm.doc.vin_number) return;
+	frappe.call({
+		method: `${VPB_METHOD}.get_vehicle_by_vin`,
+		args: { item_code: frm.doc.item_code, vin_number: frm.doc.vin_number },
+		callback(r) {
+			const unit = r.message || {};
+			if (!unit.serial_no) {
+				frm.set_value("serial_no", "");
+				return;
+			}
+			frm.set_value({
+				serial_no: unit.serial_no,
+				engine_number: unit.engine_number || frm.doc.engine_number,
+				chassis_number: unit.chassis_number || frm.doc.chassis_number,
+			});
 		},
 	});
 }
@@ -92,9 +166,6 @@ frappe.ui.form.on("Vehicle Price Breakdown", {
 			const names = frm._vpb_item_codes || [];
 			return { filters: { name: ["in", names.length ? names : [""]] } };
 		});
-		frm.set_query("serial_no", () => ({
-			filters: { item_code: frm.doc.item_code || "" },
-		}));
 		frm.set_query("sales_order", () => {
 			const filters = { docstatus: ["!=", 2] };
 			if (frm.doc.customer) filters.customer = frm.doc.customer;
@@ -109,7 +180,11 @@ frappe.ui.form.on("Vehicle Price Breakdown", {
 
 	refresh(frm) {
 		vpb_load_item_codes(frm);
+		vpb_toggle_customer_fields(frm);
+		vpb_load_vin_options(frm);
 	},
+
+	vin_number: vpb_fill_from_vin,
 
 	quotation(frm) {
 		vpb_load_item_codes(frm);
@@ -122,8 +197,8 @@ frappe.ui.form.on("Vehicle Price Breakdown", {
 	},
 
 	item_code(frm) {
-		frm.set_value("item_row", "");
-		if (frm.doc.serial_no) frm.set_value("serial_no", "");
+		// A new vehicle means a new unit
+		frm.set_value({ item_row: "", serial_no: "", vin_number: "", engine_number: "", chassis_number: "" });
 		if (frm.doc.item_code) vpb_pull_source(frm);
 	},
 
@@ -144,7 +219,6 @@ frappe.ui.form.on("Vehicle Price Breakdown", {
 	selling_price: vpb_calculate,
 	interest_rate: vpb_calculate,
 	years_charged: vpb_calculate,
-	instalment_months: vpb_calculate,
 });
 
 function vpb_load_item_codes(frm) {

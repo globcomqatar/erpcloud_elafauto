@@ -4,6 +4,19 @@ All notable changes to ERPCloud ElafAuto (`erpcloud_elafauto`) are recorded here
 
 The app version is `erpcloud_elafauto.__version__` (also the flit/pyproject dynamic version).
 
+## 15.1.1 - 2026-12-02
+
+Fixes to **Vehicle Price Breakdown** approved by Mr. Waheed after testing 15.1.0 on staging.
+
+- **Layout.** The first section has three columns: Naming Series, Customer, Mobile Number, QID (left); Quotation, Sales Order (centre); Date, Company, Sales Consultant (right). Customer shows once; the title is still the customer name. Naming Series is a normal selectable field (`VPB-.YYYY.-.#####`; Frappe hides it on saved documents as for any series).
+- **Total Amount Due removed.** Balance is the loan base. Calculation (server, client), print format and tests no longer use it.
+- **Sales Consultant** stays a Link to User, default current user, and shows the full name: a Property Setter fixture sets `show_title_field_in_link` on User (standard, upgrade-safe, site-wide for User links).
+- **VIN, Engine Number, Chassis Number** replace the visible Serial No (hidden Link kept for traceability). From a Sales Order, the unit reserved for the vehicle item in a Stock Reservation Entry fills the three fields; else the Serial No on the Sales Order row, else on the Quotation row; else data entry. From a Quotation, VIN is an Autocomplete listing in-stock units of that item (not on another submitted breakdown, not reserved for another Sales Order); picking a VIN fills Engine, Chassis and the hidden Serial No. Values stay editable while Draft; one unit cannot be on two submitted breakdowns.
+- **Mobile and QID** are filled from the Customer; if missing they are entered on the breakdown and written back on save only when the Customer value is empty (QID on Customer; mobile on the primary Contact, created and linked if none exists). Existing values are never overwritten.
+- **Instalment Months** is read-only and always Years Charged x 12, live on the form and enforced on save. Monthly Instalment = Total with Interest / months, rounded half up to a whole unit; Rounding Difference unchanged. The old separate months input is gone.
+- **Years Charged** offers 1, 2, 3, 4 and 5.
+- Rounding rule unchanged. Sample (7%, 2 years, 39,000 balance): total with interest 44,460, 24 months, monthly 1,853, rounding difference 12, total deal price 53,460.
+
 ## 15.1.0 - 2026-12-02
 
 New document **Vehicle Price Breakdown** (Owner CLEAR on the call, 2 Dec 2026). Separate submittable DocType instead of a tab, so a Management Approval workflow can be added later on the standard docstatus.
